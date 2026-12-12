@@ -1,0 +1,8 @@
+backend/**/bin/
+backend/**/obj/
+gui/.dart_tool/
+gui/build/
+gui/.flutter-plugins
+gui/.flutter-plugins-dependencies
+gui/linux/flutter/ephemeral/
+*.log
