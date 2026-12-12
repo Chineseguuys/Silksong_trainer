@@ -65,6 +65,8 @@ Unity `6000.0.61f1`，`Mono` 运行时（`Hollow Knight Silksong_Data/Managed/`�
   `TOOL EQUIPS CHANGED` 事件；传空字符串即可取消。
 - 罗盘的地图定位逻辑正是 `GameMap.PositionCompassAndCorpseNoUpdate()` 中的
   `compassTool.IsEquipped`，所以强制罗盘后会显示玩家位置。
+- 工具名称与描述分别是 `ToolItem.DisplayName` / `ToolItem.Description`
+  （`LocalisedString`），`ToString()` 会返回当前语言的文本。
 
 修改器使用 `Trainer_` 前缀的独立槽位（如 `Trainer_Compass`），不会与游戏
 自带的临时工具槽冲突。`ExtraToolEquips` 会随 `PlayerData` 写入存档，因此
@@ -159,7 +161,8 @@ flowchart LR
 - 动作：回满生命、回满丝线、全部回满、一键解锁全部技能与升级、重置全部作弊。
 - 作弊：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
   禁用丝线流失、快速治疗、游戏速度、额外针伤害。
-- 工具（饰品）：读取 70 个工具的名称、类型、解锁/装备/强制/生效状态；
+- 工具（饰品）：读取 70 个工具的名称、类型、描述（`ToolItem.Description` 本地化文本）、
+  解锁/装备/强制/生效状态；
   强制罗盘后 `Compass.IsEquipped` 与 `active` 均变为 true，取消后恢复 false；
   GUI 中的开关和「清除全部」均已在真实游戏中验证。
 - 攻击丝线收益：命中敌人获得丝线的路径是

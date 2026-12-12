@@ -923,17 +923,10 @@ class _TrainerHomeState extends State<TrainerHome> {
                 onChanged: (v) => _setField('toolPouchUpgrades', v),
               ),
               const SizedBox(height: 8),
-              ValueSlider(
-                label: '额外针伤害',
-                value: _i('needleDamageBonus'),
-                min: 0,
-                max: 100,
-                onCommit: (v) => _setField('needleDamageBonus', v),
-              ),
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  '当前面板针伤害：${_i('nailDamage')}（含额外加成）',
+                  '当前面板针伤害：${_i('nailDamage')}（额外加成请在「作弊」页调整）',
                   style: const TextStyle(
                     color: SilkColors.textDim,
                     fontSize: 12,
@@ -1188,6 +1181,23 @@ class _TrainerHomeState extends State<TrainerHome> {
                     ),
                   ],
                 ),
+                if (tool.stringOf('description').isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Tooltip(
+                    message: tool.stringOf('description'),
+                    waitDuration: const Duration(milliseconds: 350),
+                    child: Text(
+                      tool.stringOf('description'),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: SilkColors.textDim,
+                        fontSize: 11.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

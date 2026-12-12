@@ -101,10 +101,25 @@ public static class Tools
                     // fall back to the internal name
                 }
 
+                string description = string.Empty;
+                try
+                {
+                    string localized = tool.Description.ToString();
+                    if (!string.IsNullOrEmpty(localized) && !localized.StartsWith("!!", StringComparison.Ordinal))
+                    {
+                        description = CleanRichText(localized);
+                    }
+                }
+                catch
+                {
+                    // descriptions are optional
+                }
+
                 entries.Add(new ToolEntry
                 {
                     Name = name,
                     Display = display,
+                    Description = description,
                     Type = tool.Type,
                     Unlocked = unlocked,
                     Equipped = equipped,
@@ -141,6 +156,7 @@ public static class Tools
             sb.Append('{');
             sb.Append("\"name\":").Append(Snapshot.Quote(entry.Name));
             sb.Append(",\"display\":").Append(Snapshot.Quote(entry.Display));
+            sb.Append(",\"description\":").Append(Snapshot.Quote(entry.Description));
             sb.Append(",\"type\":").Append(Snapshot.Quote(entry.Type.ToString()));
             sb.Append(",\"typeOrder\":").Append((int)entry.Type);
             sb.Append(",\"unlocked\":").Append(entry.Unlocked ? "true" : "false");
@@ -152,6 +168,14 @@ public static class Tools
 
         sb.Append("]}");
         return sb.ToString();
+    }
+
+    /// <summary>Unity/TMP rich-text tags are not rendered by Flutter's Text widget.</summary>
+    private static string CleanRichText(string value)
+    {
+        return System.Text.RegularExpressions.Regex
+            .Replace(value, "</?[a-zA-Z][^>]*>", string.Empty)
+            .Trim();
     }
 
     public static string SetForced(string toolName, bool enabled)
@@ -202,6 +226,7 @@ public static class Tools
     {
         public string Name;
         public string Display;
+        public string Description;
         public ToolItemType Type;
         public bool Unlocked;
         public bool Equipped;
