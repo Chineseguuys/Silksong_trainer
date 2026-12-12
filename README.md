@@ -15,6 +15,8 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
 - **技能**：14 个 `has*` 技能开关；一键解锁全部技能与升级。
 - **作弊**：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
   禁用丝线流失、快速治疗、游戏速度（25%～300%）。
+- **攻击丝线收益**：命中敌人获得的丝线按百分比放大（100%～500%），
+  例如 150% 表示两次命中合计 3 点丝线。
 - **快捷操作**：回满生命、回满丝线、全部回满、重置全部作弊。
 - **实时状态**：场景、游戏时长、当前数值，500ms 自动刷新。
 
@@ -139,7 +141,7 @@ cp backend/SilksongTrainer/bin/Release/SilksongTrainer.dll \
 支持的 `field`：
 `health`、`maxHealth`、`silk`、`silkMax`、`silkSpoolBroken`、`silkRegenMax`、
 `geo`、`shellShards`、`nailUpgrades`、`toolKitUpgrades`、`toolPouchUpgrades`、
-`needleDamageBonus`、`gameSpeed`，以及 14 个 `has*` 技能字段。
+`needleDamageBonus`、`gameSpeed`、`silkGainPercent`，以及 14 个 `has*` 技能字段。
 
 支持的 `cheat`：
 `godMode`、`preventDeath`、`infiniteHealth`、`infiniteSilk`、`oneHitKill`、
@@ -153,6 +155,7 @@ cp backend/SilksongTrainer/bin/Release/SilksongTrainer.dll \
 ```bash
 curl 'http://127.0.0.1:8765/api/state'
 curl 'http://127.0.0.1:8765/api/set?field=geo&value=9999'
+curl 'http://127.0.0.1:8765/api/set?field=silkGainPercent&value=150'
 curl 'http://127.0.0.1:8765/api/cheat?name=godMode&enabled=1'
 curl 'http://127.0.0.1:8765/api/action?name=refillAll'
 ```
@@ -192,6 +195,8 @@ docs/research.md           机制研究与现有修改器分析
   `~/.config/unity3d/Team Cherry/Hollow Knight Silksong/<SteamID>/user*.dat`。
 - 生命上限建议 1～10；超过 10 时 HUD 面具排列可能异常。
 - 一击必杀使用 `CheatManager.NailDamage = InstaKill`，对所有 `HealthManager` 生效。
+- 攻击丝线收益只放大普通命中获得的丝线；Reaper 纹章的额外丝线捆绑、
+  ThreadSpinner 等工具自带的丝线收益不在倍数范围内。
 - 游戏速度通过 `Time.timeScale` 实现，暂停时不会覆盖 0。
 - 游戏内作弊状态可能影响成就判定，介意请在存档前关闭作弊。
 - 未实现穿墙、传送、存档状态、工具弹药无限、地图/成就解锁。

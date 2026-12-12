@@ -20,6 +20,12 @@ public static class Cheats
     public static float GameSpeed = 1.0f;
     public static int NeedleDamageBonus;
 
+    /// <summary>Percent of silk gained per needle hit (100 = vanilla).</summary>
+    public static int SilkGainPercent = 100;
+
+    /// <summary>Fractional silk carry so 150% averages exactly 1.5 per hit.</summary>
+    internal static double SilkGainCarry;
+
     private static float _appliedSpeed = 1.0f;
 
     public static void Tick()
@@ -72,6 +78,8 @@ public static class Cheats
         CheatManager.IsSilkDrainDisabled = false;
         GameSpeed = 1.0f;
         NeedleDamageBonus = 0;
+        SilkGainPercent = 100;
+        SilkGainCarry = 0;
         _appliedSpeed = 1.0f;
         Time.timeScale = 1.0f;
     }

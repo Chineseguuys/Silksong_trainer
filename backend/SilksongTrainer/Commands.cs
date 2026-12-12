@@ -58,6 +58,14 @@ public static class Commands
 
     private static string ApplySet(string field, string raw)
     {
+        if (field == "silkGainPercent")
+        {
+            if (!TryInt(raw, out int percent)) return "invalid number";
+            Cheats.SilkGainPercent = Clamp(percent, 100, 500);
+            Cheats.SilkGainCarry = 0;
+            return null;
+        }
+
         PlayerData pd;
         try
         {
@@ -426,6 +434,8 @@ public static class Commands
         Cheats.QuickHeal = false;
         Cheats.NeedleDamageBonus = 0;
         Cheats.GameSpeed = 1.0f;
+        Cheats.SilkGainPercent = 100;
+        Cheats.SilkGainCarry = 0;
     }
 
     private static bool IsTrue(string raw)

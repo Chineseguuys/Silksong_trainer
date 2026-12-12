@@ -565,6 +565,8 @@ class _TrainerHomeState extends State<TrainerHome> {
       if (_cheats.boolOf('infiniteAirJump')) '无限跳跃',
       if ((_cheats.doubleOf('gameSpeed') - 1).abs() > 0.01)
         '${(_cheats.doubleOf('gameSpeed') * 100).round()}% 速度',
+      if (_cheats.intOf('silkGainPercent', 100) != 100)
+        '丝线收益 ${_cheats.intOf('silkGainPercent', 100)}%',
     ];
 
     return Column(
@@ -1056,6 +1058,34 @@ class _TrainerHomeState extends State<TrainerHome> {
                 value: _cheats.boolOf('silkDrainDisabled'),
                 onChanged: (v) => _toggleCheat('silkDrainDisabled', v),
                 icon: Icons.block_rounded,
+              ),
+              const SizedBox(height: 10),
+              ValueSlider(
+                label: '攻击丝线收益',
+                value: _cheats.intOf('silkGainPercent', 100),
+                min: 100,
+                max: 500,
+                suffix: '%',
+                divisions: 40,
+                onCommit: (v) => _setField('silkGainPercent', v),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 2, bottom: 8),
+                child: Text(
+                  '只放大命中敌人获得的丝线；拾取、长椅回复等其他来源不受影响。'
+                  '100% 为原版，150% 表示两次命中合计获得 3 点丝线。',
+                  style: TextStyle(color: SilkColors.textDim, fontSize: 11.5),
+                ),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final p in [100, 150, 200, 300, 500])
+                    OutlinedButton(
+                      onPressed: () => _setField('silkGainPercent', p),
+                      child: Text('$p%'),
+                    ),
+                ],
               ),
             ],
           ),

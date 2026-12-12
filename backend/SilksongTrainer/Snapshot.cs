@@ -105,6 +105,7 @@ public static class Snapshot
         sb.Append(",\"quickHeal\":").Append(Cheats.QuickHeal ? "true" : "false");
         sb.Append(",\"gameSpeed\":").Append(Cheats.GameSpeed.ToString("0.00", CultureInfo.InvariantCulture));
         sb.Append(",\"needleDamageBonus\":").Append(Cheats.NeedleDamageBonus);
+        sb.Append(",\"silkGainPercent\":").Append(Cheats.SilkGainPercent);
         sb.Append('}');
 
         sb.Append('}');

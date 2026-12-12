@@ -138,6 +138,11 @@ flowchart LR
 - 动作：回满生命、回满丝线、全部回满、一键解锁全部技能与升级、重置全部作弊。
 - 作弊：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
   禁用丝线流失、快速治疗、游戏速度、额外针伤害。
+- 攻击丝线收益：命中敌人获得丝线的路径是
+  `HealthManager` → `HeroController.SilkGain(HitInstance)`，每次固定 +1。
+  对该方法做 Harmony 后缀补丁，按百分比追加丝线，并用小数进位保证
+  `150%` 在多次命中后平均为 1.5。实测 150% 四次命中依次为 1、3、4、6，
+  200% 为每次 2，500% 为每次 5。只影响命中敌人，不影响拾取、长椅回复等来源。
 - GUI：五个页面均正常渲染；在 GUI 中点击「回满生命」后，游戏内生命由 2 恢复到 7。
 
 ---
@@ -150,5 +155,7 @@ flowchart LR
 - 一击必杀通过 `CheatManager.NailDamage` 实现，影响所有 `HealthManager` 受到的伤害，
   不只是玩家针击。
 - 游戏速度基于 `Time.timeScale`，暂停时不会覆盖 0；部分动画/物理表现可能不自然。
+- 攻击丝线收益只覆盖 `HeroController.SilkGain(HitInstance)` 这条普通命中路径；
+  Reaper 纹章的额外捆绑、ThreadSpinner 工具等其他丝线来源不受影响。
 - 未实现：穿墙、传送、存档状态、工具弹药无限、地图/成就解锁。
 - 修改会写入存档；请先备份 `~/.config/unity3d/Team Cherry/Hollow Knight Silksong/<SteamID>/user*.dat`。
