@@ -20,9 +20,47 @@ public static class Commands
                 return Cheat(query);
             case "/api/action":
                 return RunAction(query);
+            case "/api/tools":
+                return RunMain(Tools.BuildJson);
+            case "/api/tool":
+                return SetTool(query);
+            case "/api/tools/clear":
+                return RunMain(Tools.ClearForced);
             default:
                 return Err("unknown endpoint");
         }
+    }
+
+    private static string RunMain(Func<string> action)
+    {
+        string result = null;
+        bool ran;
+        try
+        {
+            ran = TrainerPlugin.RunOnMainThread(() => result = action());
+        }
+        catch (Exception e)
+        {
+            return Err(e.Message);
+        }
+
+        if (!ran)
+        {
+            return Err("game did not respond (is it paused?)");
+        }
+
+        return result ?? Err("no result");
+    }
+
+    private static string SetTool(Dictionary<string, string> query)
+    {
+        if (!query.TryGetValue("name", out string name) || string.IsNullOrEmpty(name))
+        {
+            return Err("missing name");
+        }
+
+        bool enabled = !query.TryGetValue("enabled", out string raw) || IsTrue(raw);
+        return RunMain(() => Tools.SetForced(name, enabled));
     }
 
     private static string Set(Dictionary<string, string> query)

@@ -13,6 +13,8 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
 - **数值**：生命/生命上限、丝线/丝线上限、线轴损坏、丝线之心、念珠、甲壳碎片、
   针升级、工具套件、工具袋、额外针伤害、面具碎片。
 - **技能**：14 个 `has*` 技能开关；一键解锁全部技能与升级。
+- **饰品（工具）**：读取游戏内全部工具的名称、类型、解锁/装备状态；
+  可让工具不占纹章槽位强制生效（例如强制罗盘后地图显示玩家位置），支持筛选与一键清除。
 - **作弊**：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
   禁用丝线流失、快速治疗、游戏速度（25%～300%）。
 - **攻击丝线收益**：命中敌人获得的丝线按百分比放大（100%～500%），
@@ -23,6 +25,8 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
 | 数值 | 技能 | 作弊 |
 | --- | --- | --- |
 | ![](docs/screenshots/values.png) | ![](docs/screenshots/skills.png) | ![](docs/screenshots/cheats.png) |
+
+![饰品（工具）](docs/screenshots/tools.png)
 
 ## 工作原理
 
@@ -137,6 +141,9 @@ cp backend/SilksongTrainer/bin/Release/SilksongTrainer.dll \
 | `GET /api/set?field=health&value=7` | 写入数值字段 |
 | `GET /api/cheat?name=godMode&enabled=1` | 开关作弊 |
 | `GET /api/action?name=giveAllSkills` | 执行动作 |
+| `GET /api/tools` | 返回全部工具及状态 |
+| `GET /api/tool?name=Compass&enabled=1` | 强制工具生效 / 取消 |
+| `GET /api/tools/clear` | 清除全部强制工具 |
 
 支持的 `field`：
 `health`、`maxHealth`、`silk`、`silkMax`、`silkSpoolBroken`、`silkRegenMax`、
@@ -158,6 +165,7 @@ curl 'http://127.0.0.1:8765/api/set?field=geo&value=9999'
 curl 'http://127.0.0.1:8765/api/set?field=silkGainPercent&value=150'
 curl 'http://127.0.0.1:8765/api/cheat?name=godMode&enabled=1'
 curl 'http://127.0.0.1:8765/api/action?name=refillAll'
+curl 'http://127.0.0.1:8765/api/tool?name=Compass&enabled=1'
 ```
 
 ## 目录结构
@@ -170,6 +178,7 @@ backend/SilksongTrainer/   BepInEx 6 插件（C#，netstandard2.1）
   Snapshot.cs              状态 JSON
   HttpApi.cs               TcpListener 上的最小 HTTP 服务
   HudRefresh.cs            面具 / 线轴 HUD 刷新
+  Tools.cs                 工具列表与 ExtraToolEquips 强制生效
   Patches.cs               HarmonyX 补丁
 gui/                       Flutter Linux 桌面端
   lib/main.dart            五个页面与轮询逻辑
@@ -197,6 +206,11 @@ docs/research.md           机制研究与现有修改器分析
 - 一击必杀使用 `CheatManager.NailDamage = InstaKill`，对所有 `HealthManager` 生效。
 - 攻击丝线收益只放大普通命中获得的丝线；Reaper 纹章的额外丝线捆绑、
   ThreadSpinner 等工具自带的丝线收益不在倍数范围内。
+- 强制饰品通过游戏自身的 `ExtraToolEquips` 实现，状态会写入存档。卸载修改器前
+  建议先在「饰品」页点「清除全部」，否则强制效果可能继续保留在存档里。
+- 黄色被动工具（如罗盘）最适合强制生效；红/蓝工具缺少槽位与弹药上下文，
+  可能出现无法投掷、弹药异常等行为。
+- 强制饰品只允许已解锁工具；未解锁工具默认隐藏，可在页面中打开「显示未解锁」查看。
 - 游戏速度通过 `Time.timeScale` 实现，暂停时不会覆盖 0。
 - 游戏内作弊状态可能影响成就判定，介意请在存档前关闭作弊。
 - 未实现穿墙、传送、存档状态、工具弹药无限、地图/成就解锁。

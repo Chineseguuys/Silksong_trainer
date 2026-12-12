@@ -49,7 +49,28 @@ Unity `6000.0.61f1`，`Mono` 运行时（`Hollow Knight Silksong_Data/Managed/`�
 `hasSuperJump`、`hasChargeSlash`、`hasNeedolin`、`hasNeedleThrow`、
 `hasThreadSphere`、`hasParry`、`hasSilkCharge`、`hasSilkBomb`、`hasSilkBossNeedle`。
 
-### 1.3 HUD 刷新
+### 1.3 工具（饰品）系统与“不占槽位生效”
+
+- 所有工具都是 `ToolItem`（`ToolItemBasic` 等子类），按 `ToolItemType` 分为
+  `Red`（攻击）、`Blue`（工具）、`Yellow`（被动）、`Skill`。
+- `ToolItemManager.GetAllTools()` 可以枚举全部工具（本机存档中为 70 个）。
+- 工具是否生效统一走 `ToolItem.IsEquipped` →
+  `ToolItemManager.IsToolEquipped(tool, Active)`。
+- `IsToolEquipped` 会先检查 `PlayerData.ExtraToolEquips` 里的“额外槽位”，
+  再检查当前纹章的普通槽位。因此只要往 `ExtraToolEquips` 写入工具名，
+  就能在不占用纹章槽位的情况下让它被视为已装备。
+- 游戏内置了公开接口：
+  `ToolItemManager.SetExtraEquippedTool(slotId, toolName)`。
+  它会写入 `PlayerData.ExtraToolEquips`、清空工具缓存并排队发送
+  `TOOL EQUIPS CHANGED` 事件；传空字符串即可取消。
+- 罗盘的地图定位逻辑正是 `GameMap.PositionCompassAndCorpseNoUpdate()` 中的
+  `compassTool.IsEquipped`，所以强制罗盘后会显示玩家位置。
+
+修改器使用 `Trainer_` 前缀的独立槽位（如 `Trainer_Compass`），不会与游戏
+自带的临时工具槽冲突。`ExtraToolEquips` 会随 `PlayerData` 写入存档，因此
+「清除全部」是必要的收尾操作。
+
+### 1.4 HUD 刷新
 
 直接改字段不会自动刷新所有 HUD：
 
@@ -138,6 +159,9 @@ flowchart LR
 - 动作：回满生命、回满丝线、全部回满、一键解锁全部技能与升级、重置全部作弊。
 - 作弊：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
   禁用丝线流失、快速治疗、游戏速度、额外针伤害。
+- 工具（饰品）：读取 70 个工具的名称、类型、解锁/装备/强制/生效状态；
+  强制罗盘后 `Compass.IsEquipped` 与 `active` 均变为 true，取消后恢复 false；
+  GUI 中的开关和「清除全部」均已在真实游戏中验证。
 - 攻击丝线收益：命中敌人获得丝线的路径是
   `HealthManager` → `HeroController.SilkGain(HitInstance)`，每次固定 +1。
   对该方法做 Harmony 后缀补丁，按百分比追加丝线，并用小数进位保证
@@ -157,5 +181,9 @@ flowchart LR
 - 游戏速度基于 `Time.timeScale`，暂停时不会覆盖 0；部分动画/物理表现可能不自然。
 - 攻击丝线收益只覆盖 `HeroController.SilkGain(HitInstance)` 这条普通命中路径；
   Reaper 纹章的额外捆绑、ThreadSpinner 工具等其他丝线来源不受影响。
+- 强制工具写入 `ExtraToolEquips` 并随存档保存；卸载修改器前应先在「饰品」页
+  清除，否则效果可能保留在存档中。
+- 红/蓝工具依赖槽位和弹药上下文，强制生效可能出现投掷/弹药异常；黄色被动工具最安全。
+- 强制工具只允许已解锁项；未解锁/隐藏工具默认不在列表中显示。
 - 未实现：穿墙、传送、存档状态、工具弹药无限、地图/成就解锁。
 - 修改会写入存档；请先备份 `~/.config/unity3d/Team Cherry/Hollow Knight Silksong/<SteamID>/user*.dat`。

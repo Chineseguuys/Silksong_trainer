@@ -28,6 +28,14 @@ class TrainerApi {
   Future<Map<String, dynamic>> action(String name) =>
       _request('/api/action', {'name': name});
 
+  Future<Map<String, dynamic>> tools() => _request('/api/tools');
+
+  Future<Map<String, dynamic>> setTool(String name, bool enabled) =>
+      _request('/api/tool', {'name': name, 'enabled': enabled ? '1' : '0'});
+
+  Future<Map<String, dynamic>> clearForcedTools() =>
+      _request('/api/tools/clear');
+
   Future<Map<String, dynamic>> _request(
     String path, [
     Map<String, String>? query,

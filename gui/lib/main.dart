@@ -42,9 +42,18 @@ class _TrainerHomeState extends State<TrainerHome> {
   String? _error;
   int _page = int.tryParse(Platform.environment['SILK_PAGE'] ?? '') ?? 0;
 
+  List<Map<String, dynamic>> _tools = const [];
+  bool _toolsLoading = false;
+  bool _showLockedTools = false;
+  String _toolType = '全部';
+  String _toolQuery = '';
+  DateTime _lastToolsFetch = DateTime.fromMillisecondsSinceEpoch(0);
+  final TextEditingController _toolSearchController = TextEditingController();
+
   static const _nav = <(IconData, String, String)>[
     (Icons.dashboard_outlined, '总览', '状态与快捷操作'),
     (Icons.tune_rounded, '数值', '生命 · 丝线 · 货币'),
+    (Icons.diamond_outlined, '饰品', '不占槽位被动生效'),
     (Icons.auto_awesome_outlined, '技能', '能力与升级'),
     (Icons.bolt_outlined, '作弊', '无敌 · 秒杀 · 变速'),
     (Icons.info_outline_rounded, '关于', '安装与说明'),
@@ -63,6 +72,7 @@ class _TrainerHomeState extends State<TrainerHome> {
   @override
   void dispose() {
     _timer?.cancel();
+    _toolSearchController.dispose();
     super.dispose();
   }
 
@@ -97,6 +107,67 @@ class _TrainerHomeState extends State<TrainerHome> {
     } finally {
       _polling = false;
     }
+
+    if (_page == 2 &&
+        DateTime.now().difference(_lastToolsFetch) > const Duration(seconds: 2)) {
+      _refreshTools();
+    }
+  }
+
+  Future<void> _refreshTools() async {
+    if (_toolsLoading || !_online) return;
+    _toolsLoading = true;
+    _lastToolsFetch = DateTime.now();
+    try {
+      final result = await _api.tools();
+      final raw = result['tools'];
+      final list = raw is List
+          ? raw.whereType<Map<String, dynamic>>().toList(growable: false)
+          : const <Map<String, dynamic>>[];
+      if (!mounted) return;
+      setState(() => _tools = list);
+    } catch (_) {
+      // The connection banner already reports backend problems.
+    } finally {
+      _toolsLoading = false;
+    }
+  }
+
+  Future<void> _setTool(String name, bool enabled) async {
+    setState(() {
+      _tools = [
+        for (final tool in _tools)
+          if (tool.stringOf('name') == name)
+            {...tool, 'forced': enabled}
+          else
+            tool,
+      ];
+    });
+
+    try {
+      final result = await _api.setTool(name, enabled);
+      if (result['ok'] != true) {
+        throw Exception(result['error'] ?? '操作失败');
+      }
+    } catch (e) {
+      if (mounted) _toast(_shortError(e), error: true);
+    }
+
+    await _refreshTools();
+  }
+
+  Future<void> _clearForcedTools() async {
+    try {
+      final result = await _api.clearForcedTools();
+      if (result['ok'] != true) {
+        throw Exception(result['error'] ?? '操作失败');
+      }
+      if (mounted) _toast('已清除全部强制饰品');
+    } catch (e) {
+      if (mounted) _toast(_shortError(e), error: true);
+    }
+
+    await _refreshTools();
   }
 
   String _shortError(Object e) {
@@ -357,7 +428,10 @@ class _TrainerHomeState extends State<TrainerHome> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       child: InkWell(
-        onTap: () => setState(() => _page = index),
+        onTap: () {
+          setState(() => _page = index);
+          if (index == 2) _refreshTools();
+        },
         borderRadius: BorderRadius.circular(10),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
@@ -521,8 +595,10 @@ class _TrainerHomeState extends State<TrainerHome> {
       case 1:
         return _valuesPage();
       case 2:
-        return _skillsPage();
+        return _toolsPage();
       case 3:
+        return _skillsPage();
+      case 4:
         return _cheatsPage();
       default:
         return _aboutPage();
@@ -869,6 +945,307 @@ class _TrainerHomeState extends State<TrainerHome> {
         ),
       ],
     );
+  }
+
+  Widget _toolsPage() {
+    final filtered = _tools.where((tool) {
+      final unlocked = tool.boolOf('unlocked');
+      if (!_showLockedTools && !unlocked) return false;
+      if (_toolType != '全部' && tool.stringOf('type') != _toolType) return false;
+      final query = _toolQuery.trim().toLowerCase();
+      if (query.isEmpty) return true;
+      return tool.stringOf('display').toLowerCase().contains(query) ||
+          tool.stringOf('name').toLowerCase().contains(query);
+    }).toList();
+
+    final forcedCount = _tools.where((t) => t.boolOf('forced')).length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _pageTitle('饰品', '让工具不占用纹章槽位也能生效；以罗盘为例，强制开启后地图会显示玩家位置'),
+        const NoticeBanner(
+          icon: Icons.diamond_outlined,
+          title: '强制生效说明',
+          message:
+              '使用游戏内置的 ExtraToolEquips 机制，黄色被动工具（如罗盘）最安全。'
+              '红/蓝工具缺少槽位与弹药上下文，可能出现异常行为。'
+              '开关状态会写入存档，离开前可用「清除全部」恢复。',
+        ),
+        if (!_inGame)
+          const Padding(
+            padding: EdgeInsets.only(top: 14),
+            child: NoticeBanner(
+              icon: Icons.hourglass_empty_rounded,
+              title: '等待进入存档',
+              message: '工具列表由游戏内 ToolItemManager 提供，进入存档后即可读取与切换。',
+            ),
+          ),
+        const SizedBox(height: 16),
+        SectionCard(
+          title: '筛选',
+          icon: Icons.filter_list_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _toolTypeChip('全部', '全部'),
+                  _toolTypeChip('Yellow', '黄色 · 被动'),
+                  _toolTypeChip('Red', '红色 · 攻击'),
+                  _toolTypeChip('Blue', '蓝色 · 工具'),
+                  _toolTypeChip('Skill', '技能'),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  SizedBox(
+                    width: 280,
+                    child: TextField(
+                      controller: _toolSearchController,
+                      onChanged: (value) => setState(() => _toolQuery = value),
+                      style: const TextStyle(fontSize: 13),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                        hintText: '搜索名称 / 内部 ID',
+                        hintStyle: const TextStyle(
+                          color: SilkColors.textDim,
+                          fontSize: 12.5,
+                        ),
+                        filled: true,
+                        fillColor: SilkColors.panelHigh,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: SilkColors.border),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: SilkColors.gold),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Switch(
+                    value: _showLockedTools,
+                    onChanged: (value) =>
+                        setState(() => _showLockedTools = value),
+                  ),
+                  const SizedBox(width: 6),
+                  const Text(
+                    '显示未解锁',
+                    style: TextStyle(color: SilkColors.textDim, fontSize: 12.5),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SectionCard(
+          title: '工具列表',
+          subtitle: '${filtered.length} / ${_tools.length} 项 · 已强制 $forcedCount 项',
+          icon: Icons.inventory_2_outlined,
+          trailing: TextButton.icon(
+            onPressed: forcedCount > 0
+                ? () => _confirmThen(
+                      '清除全部强制饰品',
+                      '移除本修改器添加的全部 ExtraToolEquips 条目，工具恢复为正常装备状态。',
+                      _clearForcedTools,
+                    )
+                : null,
+            icon: const Icon(Icons.layers_clear_rounded, size: 17),
+            label: const Text('清除全部'),
+          ),
+          child: _toolsLoading && _tools.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : filtered.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20),
+                      child: Text(
+                        '没有匹配的工具。进入存档或调整筛选条件后再试。',
+                        style: TextStyle(
+                          color: SilkColors.textDim,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (final tool in filtered) _toolTile(tool),
+                      ],
+                    ),
+        ),
+      ],
+    );
+  }
+
+  Widget _toolTypeChip(String value, String label) {
+    final selected = _toolType == value;
+    final color = value == '全部'
+        ? SilkColors.gold
+        : _toolTypeColor(value);
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => setState(() => _toolType = value),
+      backgroundColor: SilkColors.panelHigh,
+      selectedColor: color.withValues(alpha: 0.16),
+      side: BorderSide(
+        color: selected ? color.withValues(alpha: 0.5) : SilkColors.border,
+      ),
+      labelStyle: TextStyle(
+        color: selected ? color : SilkColors.textDim,
+        fontSize: 12,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      showCheckmark: false,
+    );
+  }
+
+  Widget _toolTile(Map<String, dynamic> tool) {
+    final name = tool.stringOf('name');
+    final type = tool.stringOf('type');
+    final color = _toolTypeColor(type);
+    final equipped = tool.boolOf('equipped');
+    final forced = tool.boolOf('forced');
+    final active = tool.boolOf('active');
+    final unlocked = tool.boolOf('unlocked');
+
+    final status = equipped && forced
+        ? '槽位已装备 + 强制'
+        : equipped
+            ? '槽位已装备'
+            : forced
+                ? '强制生效'
+                : active
+                    ? '生效中'
+                    : unlocked
+                        ? '未装备'
+                        : '未解锁';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: forced ? color.withValues(alpha: 0.07) : SilkColors.panelHigh,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: forced ? color.withValues(alpha: 0.38) : SilkColors.border,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 38,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tool.stringOf('display'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _miniChip(_toolTypeLabel(type), color),
+                    _miniChip(
+                      status,
+                      forced || equipped ? color : SilkColors.textDim,
+                    ),
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        color: SilkColors.textDim,
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Tooltip(
+            message: unlocked ? '强制生效（不占槽位）' : '工具尚未解锁',
+            child: Switch(
+              value: forced,
+              onChanged: unlocked ? (value) => _setTool(name, value) : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniChip(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(color: color, fontSize: 10.5),
+      ),
+    );
+  }
+
+  Color _toolTypeColor(String type) {
+    switch (type) {
+      case 'Yellow':
+        return SilkColors.gold;
+      case 'Red':
+        return SilkColors.crimson;
+      case 'Blue':
+        return SilkColors.thread;
+      case 'Skill':
+        return SilkColors.textDim;
+      default:
+        return SilkColors.textDim;
+    }
+  }
+
+  String _toolTypeLabel(String type) {
+    switch (type) {
+      case 'Yellow':
+        return '黄色 · 被动';
+      case 'Red':
+        return '红色 · 攻击';
+      case 'Blue':
+        return '蓝色 · 工具';
+      case 'Skill':
+        return '技能';
+      default:
+        return type;
+    }
   }
 
   Widget _skillsPage() {

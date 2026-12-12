@@ -153,7 +153,7 @@ public static class Snapshot
         }
     }
 
-    private static string Quote(string value)
+    internal static string Quote(string value)
     {
         if (string.IsNullOrEmpty(value))
         {

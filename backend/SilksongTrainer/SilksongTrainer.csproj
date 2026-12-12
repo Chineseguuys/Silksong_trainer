@@ -29,6 +29,10 @@
       <HintPath>$(GameDir)/Hollow Knight Silksong_Data/Managed/PlayMaker.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="TeamCherry.Localization">
+      <HintPath>$(GameDir)/Hollow Knight Silksong_Data/Managed/TeamCherry.Localization.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine">
       <HintPath>$(GameDir)/Hollow Knight Silksong_Data/Managed/UnityEngine.dll</HintPath>
       <Private>false</Private>
