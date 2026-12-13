@@ -26,6 +26,14 @@ public static class Commands
                 return SetTool(query);
             case "/api/tools/clear":
                 return RunMain(Tools.ClearForced);
+            case "/api/fleas":
+                return RunMain(Collectibles.BuildFleasJson);
+            case "/api/fleas/pins":
+                return SetFleaPins(query);
+            case "/api/collectibles":
+                return RunMain(Collectibles.BuildCollectiblesJson);
+            case "/api/collectibles/scene":
+                return RunMain(Collectibles.BuildSceneCollectiblesJson);
             default:
                 return Err("unknown endpoint");
         }
@@ -50,6 +58,12 @@ public static class Commands
         }
 
         return result ?? Err("no result");
+    }
+
+    private static string SetFleaPins(Dictionary<string, string> query)
+    {
+        bool enabled = !query.TryGetValue("enabled", out string raw) || IsTrue(raw);
+        return RunMain(() => Collectibles.SetFleaPins(enabled));
     }
 
     private static string SetTool(Dictionary<string, string> query)

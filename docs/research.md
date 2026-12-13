@@ -72,7 +72,29 @@ Unity `6000.0.61f1`，`Mono` 运行时（`Hollow Knight Silksong_Data/Managed/`�
 自带的临时工具槽冲突。`ExtraToolEquips` 会随 `PlayerData` 写入存档，因此
 「清除全部」是必要的收尾操作。
 
-### 1.4 HUD 刷新
+### 1.4 收集品与跳蚤地图标记
+
+- 收集品资产由 `CollectableItemManager` 的 `masterList` 管理，
+  `Instance.GetAllCollectables()` 可枚举全部 `CollectableItem`。
+- 收集状态保存在 `PlayerData.Collectables`（`CollectableItemsData`）：
+  每个条目有 `Amount` / `IsSeenMask` / `AmountWhileHidden`。
+  `CollectableItem.CollectedAmount`、`IsUnique`、`IsAtMax()` 可用于判断是否收集。
+- 名称与描述分别是 `GetDisplayName(ReadSource)` / `GetDescription(ReadSource)`，
+  内部是 `LocalisedString`。
+- 位置：普通收集品的位置只存在于场景中的 `CollectableItemPickup` / 变换组件里，
+  游戏没有全局的“物品 → 坐标”数据库。因此修改器只能：
+  - 提供全部收集品的清单与收集状态；
+  - 枚举当前场景的独特收集品并给出世界坐标；
+  - 无法直接为所有未收集品生成跨场景地图标记。
+- 跳蚤是例外：`PlayerData` 有 29 个 `SavedFlea_*` 布尔字段记录每只跳蚤是否已收集；
+  `GameMap` 内按 6 个区域（`CaravanTroupeHunter.PinGroups`）预置了
+  “Flea Tracker Markers”，每个标记对象的名字就是对应的 `SavedFlea_*` 字段。
+  `EnableUnlockedAreas()` 会根据 `hasPinFlea*` 组开关启用该区域，
+  `MapPin.IsActive = !SavedFlea_*`，因此未收集跳蚤会显示官方地图标记。
+- 修改器把 6 个 `hasPinFlea*` 设为 true 并调用 `GameManager.UpdateGameMap()`
+  即可复用这套官方 UI；关闭时会把它们设回 false。
+
+### 1.5 HUD 刷新
 
 直接改字段不会自动刷新所有 HUD：
 
@@ -149,6 +171,24 @@ flowchart LR
 - 网络线程只入队操作，所有 `PlayerData` 访问都在 Unity 主线程的 `Update()` 中执行。
 - 状态快照每 100ms 生成一次，前端 500ms 轮询。
 
+### 4.1 主线程队列与加载卡顿
+
+游戏在菜单和部分场景加载阶段会暂停 Unity 的常规 Update 循环。早期版本的 HTTP
+命令通过主线程队列执行，超时后动作仍留在队列里；如果前端在菜单/加载期间持续请求
+饰品和收集品，加载完成后会一次性执行全部积压动作，造成明显卡顿。
+
+修复方式：
+
+- 超时的 `QueuedAction` 会被标记为取消，主线程恢复后直接跳过。
+- `RunOnMainThread` 先检查 Update 是否在最近 1 秒内运行过；不在则立即返回失败，
+  不排队。
+- 饰品/收集品页面取消后台轮询，只在进入页面或手动刷新时请求。
+- 收集品名称/描述/独特属性做静态缓存，只重新读取收集数量。
+- 场景收集品在 `GameManager.IsInSceneTransition` 或 `HeroController` 不存在时
+  直接返回空，避免在场景构建中途执行 `FindObjectsByType`。
+
+实测：菜单与加载期间接口响应从 800ms 超时降到毫秒级，加载完成后不再出现积压执行。
+
 ---
 
 ## 5. 已验证的功能
@@ -161,6 +201,9 @@ flowchart LR
 - 动作：回满生命、回满丝线、全部回满、一键解锁全部技能与升级、重置全部作弊。
 - 作弊：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
   禁用丝线流失、快速治疗、游戏速度、额外针伤害。
+- 收集品：读取全部 `CollectableItem` 的名称、描述、数量、独特/堆叠与收集状态；
+  跳蚤按 `SavedFlea_*` 反射枚举并显示收集情况；解锁 `hasPinFlea*` 后复用官方地图标记；
+  当前场景独特收集品可读取世界坐标。
 - 工具（饰品）：读取 70 个工具的名称、类型、描述（`ToolItem.Description` 本地化文本）、
   解锁/装备/强制/生效状态；
   强制罗盘后 `Compass.IsEquipped` 与 `active` 均变为 true，取消后恢复 false；
@@ -188,5 +231,8 @@ flowchart LR
   清除，否则效果可能保留在存档中。
 - 红/蓝工具依赖槽位和弹药上下文，强制生效可能出现投掷/弹药异常；黄色被动工具最安全。
 - 强制工具只允许已解锁项；未解锁/隐藏工具默认不在列表中显示。
+- 收集品没有全局位置数据库：除跳蚤外，跨场景地图标记需要预生成场景坐标库，
+  当前只提供清单、状态和当前场景世界坐标。
+- 跳蚤标记只会在已绘制地图的区域显示；关闭开关会清除全部区域标记解锁状态。
 - 未实现：穿墙、传送、存档状态、工具弹药无限、地图/成就解锁。
 - 修改会写入存档；请先备份 `~/.config/unity3d/Team Cherry/Hollow Knight Silksong/<SteamID>/user*.dat`。

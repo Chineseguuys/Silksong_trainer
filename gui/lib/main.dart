@@ -33,7 +33,9 @@ class TrainerHome extends StatefulWidget {
 }
 
 class _TrainerHomeState extends State<TrainerHome> {
-  final TrainerApi _api = TrainerApi();
+  final TrainerApi _api = TrainerApi(
+    port: int.tryParse(Platform.environment['SILK_API_PORT'] ?? '') ?? 8765,
+  );
   Timer? _timer;
 
   Map<String, dynamic> _state = const {};
@@ -50,10 +52,21 @@ class _TrainerHomeState extends State<TrainerHome> {
   DateTime _lastToolsFetch = DateTime.fromMillisecondsSinceEpoch(0);
   final TextEditingController _toolSearchController = TextEditingController();
 
+  Map<String, dynamic>? _fleaData;
+  List<Map<String, dynamic>> _collectibles = const [];
+  List<Map<String, dynamic>> _sceneCollectibles = const [];
+  bool _collectLoading = false;
+  String _collectFilter = '全部';
+  String _collectQuery = '';
+  DateTime _lastCollectFetch = DateTime.fromMillisecondsSinceEpoch(0);
+  final TextEditingController _collectSearchController =
+      TextEditingController();
+
   static const _nav = <(IconData, String, String)>[
     (Icons.dashboard_outlined, '总览', '状态与快捷操作'),
     (Icons.tune_rounded, '数值', '生命 · 丝线 · 货币'),
     (Icons.diamond_outlined, '饰品', '不占槽位被动生效'),
+    (Icons.map_outlined, '收集品', '跳蚤标记 · 收集状态'),
     (Icons.auto_awesome_outlined, '技能', '能力与升级'),
     (Icons.bolt_outlined, '作弊', '无敌 · 秒杀 · 变速'),
     (Icons.info_outline_rounded, '关于', '安装与说明'),
@@ -73,6 +86,7 @@ class _TrainerHomeState extends State<TrainerHome> {
   void dispose() {
     _timer?.cancel();
     _toolSearchController.dispose();
+    _collectSearchController.dispose();
     super.dispose();
   }
 
@@ -107,15 +121,10 @@ class _TrainerHomeState extends State<TrainerHome> {
     } finally {
       _polling = false;
     }
-
-    if (_page == 2 &&
-        DateTime.now().difference(_lastToolsFetch) > const Duration(seconds: 2)) {
-      _refreshTools();
-    }
   }
 
   Future<void> _refreshTools() async {
-    if (_toolsLoading || !_online) return;
+    if (_toolsLoading || !_online || !_inGame) return;
     _toolsLoading = true;
     _lastToolsFetch = DateTime.now();
     try {
@@ -154,6 +163,55 @@ class _TrainerHomeState extends State<TrainerHome> {
     }
 
     await _refreshTools();
+  }
+
+  Future<void> _refreshCollectibles() async {
+    if (_collectLoading || !_online || !_inGame) return;
+    _collectLoading = true;
+    _lastCollectFetch = DateTime.now();
+    try {
+      final results = await Future.wait([
+        _api.fleas(),
+        _api.collectibles(),
+        _api.sceneCollectibles(),
+      ]);
+      if (!mounted) return;
+      final rawItems = results[1]['items'];
+      final rawScene = results[2]['items'];
+      setState(() {
+        _fleaData = results[0];
+        _collectibles = rawItems is List
+            ? rawItems
+                .whereType<Map<String, dynamic>>()
+                .toList(growable: false)
+            : const <Map<String, dynamic>>[];
+        _sceneCollectibles = rawScene is List
+            ? rawScene
+                .whereType<Map<String, dynamic>>()
+                .toList(growable: false)
+            : const <Map<String, dynamic>>[];
+      });
+    } catch (_) {
+      // The connection banner reports backend problems.
+    } finally {
+      _collectLoading = false;
+    }
+  }
+
+  Future<void> _setFleaPins(bool enabled) async {
+    try {
+      final result = await _api.setFleaPins(enabled);
+      if (result['ok'] != true) {
+        throw Exception(result['error'] ?? '操作失败');
+      }
+      if (mounted) {
+        _toast(enabled ? '已解锁全部跳蚤地图标记' : '已关闭全部跳蚤地图标记');
+      }
+    } catch (e) {
+      if (mounted) _toast(_shortError(e), error: true);
+    }
+
+    await _refreshCollectibles();
   }
 
   Future<void> _clearForcedTools() async {
@@ -430,7 +488,8 @@ class _TrainerHomeState extends State<TrainerHome> {
       child: InkWell(
         onTap: () {
           setState(() => _page = index);
-          if (index == 2) _refreshTools();
+          if (index == 2 && _inGame) _refreshTools();
+          if (index == 3 && _inGame) _refreshCollectibles();
         },
         borderRadius: BorderRadius.circular(10),
         child: Container(
@@ -597,8 +656,10 @@ class _TrainerHomeState extends State<TrainerHome> {
       case 2:
         return _toolsPage();
       case 3:
-        return _skillsPage();
+        return _collectiblesPage();
       case 4:
+        return _skillsPage();
+      case 5:
         return _cheatsPage();
       default:
         return _aboutPage();
@@ -1047,16 +1108,26 @@ class _TrainerHomeState extends State<TrainerHome> {
           title: '工具列表',
           subtitle: '${filtered.length} / ${_tools.length} 项 · 已强制 $forcedCount 项',
           icon: Icons.inventory_2_outlined,
-          trailing: TextButton.icon(
-            onPressed: forcedCount > 0
-                ? () => _confirmThen(
-                      '清除全部强制饰品',
-                      '移除本修改器添加的全部 ExtraToolEquips 条目，工具恢复为正常装备状态。',
-                      _clearForcedTools,
-                    )
-                : null,
-            icon: const Icon(Icons.layers_clear_rounded, size: 17),
-            label: const Text('清除全部'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: '刷新工具状态',
+                onPressed: _inGame ? _refreshTools : null,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+              ),
+              TextButton.icon(
+                onPressed: forcedCount > 0
+                    ? () => _confirmThen(
+                          '清除全部强制饰品',
+                          '移除本修改器添加的全部 ExtraToolEquips 条目，工具恢复为正常装备状态。',
+                          _clearForcedTools,
+                        )
+                    : null,
+                icon: const Icon(Icons.layers_clear_rounded, size: 17),
+                label: const Text('清除全部'),
+              ),
+            ],
           ),
           child: _toolsLoading && _tools.isEmpty
               ? const Padding(
@@ -1067,7 +1138,7 @@ class _TrainerHomeState extends State<TrainerHome> {
                   ? const Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Text(
-                        '没有匹配的工具。进入存档或调整筛选条件后再试。',
+                        '没有匹配的工具。进入存档后点击右上角刷新，或调整筛选条件。',
                         style: TextStyle(
                           color: SilkColors.textDim,
                           fontSize: 12.5,
@@ -1256,6 +1327,384 @@ class _TrainerHomeState extends State<TrainerHome> {
       default:
         return type;
     }
+  }
+
+  Widget _collectiblesPage() {
+    final fleaData = _fleaData ?? const <String, dynamic>{};
+    final fleas = (fleaData['fleas'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .toList(growable: false) ??
+        const <Map<String, dynamic>>[];
+    final groups = (fleaData['groups'] as List?)
+            ?.whereType<Map<String, dynamic>>()
+            .toList(growable: false) ??
+        const <Map<String, dynamic>>[];
+    final fleaTotal = fleaData.intOf('total', fleas.length);
+    final fleaCollected = fleaData.intOf('collected');
+    final pinsAll =
+        groups.isNotEmpty && groups.every((group) => group.boolOf('enabled'));
+
+    final filtered = _collectibles.where((item) {
+      final collected = item.boolOf('collected');
+      if (_collectFilter == '未收集' && collected) return false;
+      if (_collectFilter == '已收集' && !collected) return false;
+      final query = _collectQuery.trim().toLowerCase();
+      if (query.isEmpty) return true;
+      return item.stringOf('display').toLowerCase().contains(query) ||
+          item.stringOf('name').toLowerCase().contains(query);
+    }).toList();
+
+    final sceneUncollected =
+        _sceneCollectibles.where((item) => !item.boolOf('collected')).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _pageTitle('收集品', '跳蚤复用官方地图标记；其他收集品提供清单、描述与收集状态'),
+        const NoticeBanner(
+          icon: Icons.info_outline_rounded,
+          title: '地图显示范围',
+          message:
+              '跳蚤：游戏已为每个未收集跳蚤预置官方 MapPin，可直接解锁显示。'
+              '其他收集品：游戏没有全局位置数据库，跨场景地图标记需要预生成场景坐标库，暂未实现；'
+              '本页提供清单、收集状态，以及当前场景独特收集品的世界坐标。',
+        ),
+        if (!_inGame)
+          const Padding(
+            padding: EdgeInsets.only(top: 14),
+            child: NoticeBanner(
+              icon: Icons.hourglass_empty_rounded,
+              title: '等待进入存档',
+              message: '收集品信息由游戏内 CollectableItemManager 与 PlayerData 提供，进入存档后读取。',
+            ),
+          ),
+        const SizedBox(height: 16),
+        SectionCard(
+          title: '跳蚤地图标记',
+          subtitle:
+              '$fleaCollected / $fleaTotal 已收集 · ${pinsAll ? '标记已解锁' : '标记未全部解锁'}',
+          icon: Icons.bug_report_outlined,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: '刷新收集品状态',
+                onPressed: _inGame ? _refreshCollectibles : null,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+              ),
+              Switch(
+                value: pinsAll,
+                onChanged: _inGame ? _setFleaPins : null,
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '开启后，在所有已绘制地图的区域显示未收集跳蚤的官方标记。'
+                '关闭会清除全部跳蚤标记解锁状态（包括正常购买的标记）。',
+                style: TextStyle(color: SilkColors.textDim, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              if (fleas.isEmpty)
+                const Text(
+                  '进入存档后点击右上角刷新读取跳蚤列表。',
+                  style: TextStyle(color: SilkColors.textDim, fontSize: 12),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [for (final flea in fleas) _fleaChip(flea)],
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SectionCard(
+          title: '收集品清单',
+          subtitle: '${filtered.length} / ${_collectibles.length} 项',
+          icon: Icons.collections_bookmark_outlined,
+          child: Column(
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _collectFilterChip('全部'),
+                  _collectFilterChip('未收集'),
+                  _collectFilterChip('已收集'),
+                  SizedBox(
+                    width: 260,
+                    child: TextField(
+                      controller: _collectSearchController,
+                      onChanged: (value) =>
+                          setState(() => _collectQuery = value),
+                      style: const TextStyle(fontSize: 13),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                        hintText: '搜索收集品',
+                        hintStyle: const TextStyle(
+                          color: SilkColors.textDim,
+                          fontSize: 12.5,
+                        ),
+                        filled: true,
+                        fillColor: SilkColors.panelHigh,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: SilkColors.border),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          borderSide: const BorderSide(color: SilkColors.gold),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_collectLoading && _collectibles.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (filtered.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    '没有匹配的收集品。进入存档后点击右上角刷新，或调整筛选条件。',
+                    style: TextStyle(color: SilkColors.textDim, fontSize: 12.5),
+                  ),
+                )
+              else
+                Column(
+                  children: [
+                    for (final item in filtered) _collectibleTile(item),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        SectionCard(
+          title: '当前场景独特收集品',
+          subtitle:
+              '${_state.stringOf('scene')} · ${sceneUncollected.length} 项未收集',
+          icon: Icons.place_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '坐标为世界坐标，不是地图坐标；用于辅助定位当前场景内的独特收集品。',
+                style: TextStyle(color: SilkColors.textDim, fontSize: 12),
+              ),
+              const SizedBox(height: 10),
+              if (_sceneCollectibles.isEmpty)
+                const Text(
+                  '当前场景没有可读取的独特收集品。',
+                  style: TextStyle(color: SilkColors.textDim, fontSize: 12.5),
+                )
+              else
+                for (final item in _sceneCollectibles) _sceneItemTile(item),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _fleaChip(Map<String, dynamic> flea) {
+    final collected = flea.boolOf('collected');
+    final color = collected ? SilkColors.green : SilkColors.amber;
+    return Tooltip(
+      message: '${flea.stringOf('field')}\n${collected ? '已收集' : '未收集'}',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              collected
+                  ? Icons.check_circle_outline_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 13,
+              color: color,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              flea.stringOf('scene'),
+              style: TextStyle(
+                color: collected ? color : SilkColors.text,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _collectFilterChip(String value) {
+    final selected = _collectFilter == value;
+    return ChoiceChip(
+      label: Text(value),
+      selected: selected,
+      onSelected: (_) => setState(() => _collectFilter = value),
+      backgroundColor: SilkColors.panelHigh,
+      selectedColor: SilkColors.gold.withValues(alpha: 0.16),
+      side: BorderSide(
+        color: selected
+            ? SilkColors.gold.withValues(alpha: 0.5)
+            : SilkColors.border,
+      ),
+      labelStyle: TextStyle(
+        color: selected ? SilkColors.gold : SilkColors.textDim,
+        fontSize: 12,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      showCheckmark: false,
+    );
+  }
+
+  Widget _collectibleTile(Map<String, dynamic> item) {
+    final collected = item.boolOf('collected');
+    final amount = item.intOf('amount');
+    final unique = item.boolOf('unique');
+    final color = collected ? SilkColors.green : SilkColors.gold;
+    final description = item.stringOf('description');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: SilkColors.panelHigh,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: collected
+              ? SilkColors.green.withValues(alpha: 0.22)
+              : SilkColors.border,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 4,
+            height: 38,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.stringOf('display'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _miniChip(collected ? '已收集' : '未收集', color),
+                    if (amount > 1) _miniChip('数量 $amount', SilkColors.thread),
+                    if (unique) _miniChip('独特', SilkColors.textDim),
+                    Text(
+                      item.stringOf('name'),
+                      style: const TextStyle(
+                        color: SilkColors.textDim,
+                        fontSize: 11,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ],
+                ),
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Tooltip(
+                    message: description,
+                    waitDuration: const Duration(milliseconds: 350),
+                    child: Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: SilkColors.textDim,
+                        fontSize: 11.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sceneItemTile(Map<String, dynamic> item) {
+    final collected = item.boolOf('collected');
+    final color = collected ? SilkColors.green : SilkColors.amber;
+    final x = item.doubleOf('x');
+    final y = item.doubleOf('y');
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: SilkColors.panelHigh,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: SilkColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.stringOf('display'),
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'x ${x.toStringAsFixed(1)}  y ${y.toStringAsFixed(1)}',
+                  style: const TextStyle(
+                    color: SilkColors.textDim,
+                    fontSize: 11,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _miniChip(collected ? '已收集' : '未收集', color),
+        ],
+      ),
+    );
   }
 
   Widget _skillsPage() {

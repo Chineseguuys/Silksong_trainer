@@ -91,7 +91,8 @@ public static class Tools
                 try
                 {
                     string localized = tool.DisplayName.ToString();
-                    if (!string.IsNullOrEmpty(localized))
+                    if (!string.IsNullOrEmpty(localized) &&
+                        !localized.StartsWith("!!", StringComparison.Ordinal))
                     {
                         display = localized;
                     }
@@ -171,7 +172,7 @@ public static class Tools
     }
 
     /// <summary>Unity/TMP rich-text tags are not rendered by Flutter's Text widget.</summary>
-    private static string CleanRichText(string value)
+    internal static string CleanRichText(string value)
     {
         return System.Text.RegularExpressions.Regex
             .Replace(value, "</?[a-zA-Z][^>]*>", string.Empty)

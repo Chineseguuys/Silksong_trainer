@@ -36,6 +36,17 @@ class TrainerApi {
   Future<Map<String, dynamic>> clearForcedTools() =>
       _request('/api/tools/clear');
 
+  Future<Map<String, dynamic>> fleas() => _request('/api/fleas');
+
+  Future<Map<String, dynamic>> setFleaPins(bool enabled) =>
+      _request('/api/fleas/pins', {'enabled': enabled ? '1' : '0'});
+
+  Future<Map<String, dynamic>> collectibles() =>
+      _request('/api/collectibles');
+
+  Future<Map<String, dynamic>> sceneCollectibles() =>
+      _request('/api/collectibles/scene');
+
   Future<Map<String, dynamic>> _request(
     String path, [
     Map<String, String>? query,

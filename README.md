@@ -16,6 +16,8 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
 - **饰品（工具）**：读取游戏内全部工具的名称、类型、描述、解锁/装备状态；
   可让工具不占纹章槽位强制生效（例如强制罗盘后地图显示玩家位置），支持筛选与一键清除。
   工具描述取自游戏本地化文本，跟随游戏语言。
+- **收集品**：读取全部收集品的名称、描述、数量与收集状态；跳蚤可按区域解锁官方
+  地图标记，在所有已绘制地图的区域显示未收集跳蚤；当前场景的独特收集品显示世界坐标。
 - **作弊**：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
   禁用丝线流失、快速治疗、游戏速度（25%～300%）。
 - **攻击丝线收益**：命中敌人获得的丝线按百分比放大（100%～500%），
@@ -28,6 +30,8 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
 | ![](docs/screenshots/values.png) | ![](docs/screenshots/skills.png) | ![](docs/screenshots/cheats.png) |
 
 ![饰品（工具）](docs/screenshots/tools.png)
+
+![收集品](docs/screenshots/collectibles.png)
 
 ## 工作原理
 
@@ -145,6 +149,10 @@ cp backend/SilksongTrainer/bin/Release/SilksongTrainer.dll \
 | `GET /api/tools` | 返回全部工具及状态 |
 | `GET /api/tool?name=Compass&enabled=1` | 强制工具生效 / 取消 |
 | `GET /api/tools/clear` | 清除全部强制工具 |
+| `GET /api/fleas` | 跳蚤列表、收集状态、地图标记组 |
+| `GET /api/fleas/pins?enabled=1` | 解锁 / 关闭全部跳蚤地图标记 |
+| `GET /api/collectibles` | 全部收集品清单与收集状态 |
+| `GET /api/collectibles/scene` | 当前场景独特收集品及其世界坐标 |
 
 支持的 `field`：
 `health`、`maxHealth`、`silk`、`silkMax`、`silkSpoolBroken`、`silkRegenMax`、
@@ -180,6 +188,7 @@ backend/SilksongTrainer/   BepInEx 6 插件（C#，netstandard2.1）
   HttpApi.cs               TcpListener 上的最小 HTTP 服务
   HudRefresh.cs            面具 / 线轴 HUD 刷新
   Tools.cs                 工具列表与 ExtraToolEquips 强制生效
+  Collectibles.cs          跳蚤地图标记、收集品清单与当前场景坐标
   Patches.cs               HarmonyX 补丁
 gui/                       Flutter Linux 桌面端
   lib/main.dart            五个页面与轮询逻辑
@@ -212,6 +221,14 @@ docs/research.md           机制研究与现有修改器分析
 - 黄色被动工具（如罗盘）最适合强制生效；红/蓝工具缺少槽位与弹药上下文，
   可能出现无法投掷、弹药异常等行为。
 - 强制饰品只允许已解锁工具；未解锁工具默认隐藏，可在页面中打开「显示未解锁」查看。
+- 跳蚤地图标记复用游戏官方 `MapPin`，只会在已绘制地图的区域内显示；关闭该开关会
+  清除全部跳蚤标记解锁状态，包括正常购买的标记。
+- 除跳蚤外，游戏没有收集品的全局位置数据库；跨场景地图标记需要预生成场景坐标库，
+  当前版本未实现，只提供清单、收集状态和当前场景的世界坐标。
+- 收集品清单可能包含后期内容与名称剧透，可用「未收集 / 已收集」筛选。
+- 「饰品」与「收集品」页不再后台轮询：进入页面或点击右上角刷新时才读取。
+  菜单与场景加载期间，插件会直接拒绝主线程命令并取消已超时的请求，避免加载完成后
+  一次性执行积压任务造成卡顿。
 - 游戏速度通过 `Time.timeScale` 实现，暂停时不会覆盖 0。
 - 游戏内作弊状态可能影响成就判定，介意请在存档前关闭作弊。
 - 未实现穿墙、传送、存档状态、工具弹药无限、地图/成就解锁。

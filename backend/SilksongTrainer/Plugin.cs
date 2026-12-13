@@ -17,7 +17,10 @@ public sealed class TrainerPlugin : BaseUnityPlugin
     internal static TrainerPlugin Instance;
     internal static ManualLogSource Log;
 
-    private static readonly ConcurrentQueue<Action> MainThreadQueue = new ConcurrentQueue<Action>();
+    private static readonly ConcurrentQueue<QueuedAction> MainThreadQueue =
+        new ConcurrentQueue<QueuedAction>();
+
+    private static long _lastUpdateTicks;
 
     private Harmony _harmony;
     private HttpApi _api;
@@ -54,16 +57,30 @@ public sealed class TrainerPlugin : BaseUnityPlugin
 
     private void Update()
     {
-        Action action;
-        while (MainThreadQueue.TryDequeue(out action))
+        // The game pauses Unity's normal player loop in menus and during some
+        // scene loads. HTTP commands use this timestamp to reject work instead
+        // of queueing actions that would all run in one burst later.
+        Interlocked.Exchange(ref _lastUpdateTicks, DateTime.UtcNow.Ticks);
+
+        while (MainThreadQueue.TryDequeue(out QueuedAction pending))
         {
+            if (!pending.TryStart())
+            {
+                continue; // timed out and cancelled before it started
+            }
+
             try
             {
-                action();
+                pending.Action();
             }
             catch (Exception e)
             {
+                pending.Error = e;
                 Log.LogError("Main-thread action failed: " + e);
+            }
+            finally
+            {
+                pending.Complete();
             }
         }
 
@@ -104,38 +121,74 @@ public sealed class TrainerPlugin : BaseUnityPlugin
         _harmony?.UnpatchSelf();
     }
 
-    /// <summary>Run an action on Unity's main thread and wait for it to finish.</summary>
+    /// <summary>
+    /// Run an action on Unity's main thread and wait for it to finish.
+    /// Returns false immediately while the game is in a menu/loading state
+    /// where Unity's Update loop is paused.
+    /// </summary>
     internal static bool RunOnMainThread(Action action, int timeoutMs = 800)
     {
-        var done = new ManualResetEventSlim(false);
-        Exception error = null;
-
-        MainThreadQueue.Enqueue(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception e)
-            {
-                error = e;
-            }
-            finally
-            {
-                done.Set();
-            }
-        });
-
-        if (!done.Wait(timeoutMs))
+        if (!IsUpdateAlive())
         {
             return false;
         }
 
-        if (error != null)
+        var pending = new QueuedAction(action);
+        MainThreadQueue.Enqueue(pending);
+
+        if (!pending.Done.Wait(timeoutMs))
         {
-            throw error;
+            // Do not leave stale work queued: it would all execute in one
+            // burst when the game resumes and cause a visible hitch.
+            pending.Cancel();
+            return false;
+        }
+
+        if (pending.Error != null)
+        {
+            throw pending.Error;
         }
 
         return true;
+    }
+
+    internal static bool IsUpdateAlive()
+    {
+        long last = Interlocked.Read(ref _lastUpdateTicks);
+        if (last == 0)
+        {
+            return false;
+        }
+
+        return DateTime.UtcNow.Ticks - last < TimeSpan.TicksPerSecond;
+    }
+
+    private sealed class QueuedAction
+    {
+        private int _state; // 0 = queued, 1 = running, 2 = cancelled
+
+        internal readonly Action Action;
+        internal readonly ManualResetEventSlim Done = new ManualResetEventSlim(false);
+        internal Exception Error;
+
+        internal QueuedAction(Action action)
+        {
+            Action = action;
+        }
+
+        internal bool TryStart()
+        {
+            return Interlocked.CompareExchange(ref _state, 1, 0) == 0;
+        }
+
+        internal void Cancel()
+        {
+            Interlocked.CompareExchange(ref _state, 2, 0);
+        }
+
+        internal void Complete()
+        {
+            Done.Set();
+        }
     }
 }
