@@ -12,17 +12,45 @@ if [[ ! -d "$GAME_DIR" ]]; then
   exit 1
 fi
 
-if [[ -d "$GAME_DIR/BepInEx" && "${FORCE:-0}" != "1" ]]; then
-  echo "BepInEx already present in: $GAME_DIR/BepInEx"
-  echo "Set FORCE=1 to reinstall it."
-  exit 0
+if [[ -d "$GAME_DIR/BepInEx" ]]; then
+  if [[ -f "$GAME_DIR/BepInEx/core/BepInEx.Core.dll" && "${FORCE:-0}" != "1" ]]; then
+    echo "BepInEx 6 already present in: $GAME_DIR/BepInEx"
+    echo "Set FORCE=1 to reinstall it."
+    exit 0
+  fi
+
+  if [[ "${FORCE:-0}" != "1" ]]; then
+    echo "An older BepInEx installation was found in: $GAME_DIR/BepInEx" >&2
+    echo "BepInEx 5 does not work with the native Linux build (mono out of sync)." >&2
+    echo "Remove that directory first, or rerun with FORCE=1 to replace it." >&2
+    exit 1
+  fi
+
+  echo "FORCE=1: removing the previous BepInEx directory ..."
+  rm -rf "$GAME_DIR/BepInEx"
 fi
+
+for cmd in curl python3 sha256sum; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    echo "Required command not found: $cmd" >&2
+    exit 1
+  fi
+done
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-echo "Downloading BepInEx 6 be.793 ..."
-curl -fL --retry 3 -o "$tmp/bepinex.zip" "$URL"
+if [[ -n "${BEPINEX_ZIP:-}" ]]; then
+  if [[ ! -f "$BEPINEX_ZIP" ]]; then
+    echo "BEPINEX_ZIP not found: $BEPINEX_ZIP" >&2
+    exit 1
+  fi
+  echo "Using local BepInEx archive: $BEPINEX_ZIP"
+  cp "$BEPINEX_ZIP" "$tmp/bepinex.zip"
+else
+  echo "Downloading BepInEx 6 be.793 ..."
+  curl -fL --retry 3 -o "$tmp/bepinex.zip" "$URL"
+fi
 
 echo "Verifying checksum ..."
 echo "$SHA256  $tmp/bepinex.zip" | sha256sum -c -

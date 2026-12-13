@@ -9,7 +9,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <NoWarn>$(NoWarn);MSB3277</NoWarn>
-    <GameDir Condition="'$(GameDir)' == ''">/home/yanjiangha/.local/share/Steam/steamapps/common/Hollow Knight Silksong</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">$(HOME)/.local/share/Steam/steamapps/common/Hollow Knight Silksong</GameDir>
   </PropertyGroup>
 
   <ItemGroup>

@@ -48,7 +48,10 @@ flowchart LR
 - 所有 Unity API 调用都在主线程执行；HTTP 线程只负责解析请求和排队。
 - API 只监听 `127.0.0.1:8765`，不对外网开放。
 
-## 快速开始（本机已安装）
+## 快速开始（当前机器已构建）
+
+> 以下步骤只适用于已经完成构建的机器。换新设备请直接看
+> 「在新 Linux 设备上构建（迁移清单）」。
 
 当前机器上已经完成：
 
@@ -80,62 +83,283 @@ flowchart LR
 
 GUI 左下角显示「后端已连接」即表示插件已就绪。进入存档后即可读写数值。
 
-## 从零构建
+## 在新 Linux 设备上构建（迁移清单）
 
-### 依赖
+> 下面的步骤适用于从零开始的新机器。仓库里的 `gui/build/`、`backend/bin/`、
+> `backend/obj/` 是上一台机器的构建产物，迁移后应重新构建，不要直接复用。
 
-- .NET 8 SDK（本机位于 `~/.local_software/dotnet`）
-- Flutter 3.50.0（通过 fvm 管理）
-- clang / cmake / ninja / GTK3 开发库
-- 已安装 BepInEx 6（见下）
+### 0. 迁移前检查
 
-### 1. 安装 BepInEx 6
+| 项目 | 要求 |
+| --- | --- |
+| 系统架构 | x86_64 Linux（glibc；Wayland 或 X11 均可） |
+| 游戏版本 | Steam **原生 Linux 版**，不是 Proton/Windows 版 |
+| 游戏目录 | 默认 `$HOME/.local/share/Steam/steamapps/common/Hollow Knight Silksong`，当前用户可写 |
+| 磁盘空间 | 游戏约 9.3 GB；SDK/Flutter/构建产物另需约 2–3 GB |
+| 网络 | 首次安装需下载 BepInEx、.NET/Flutter SDK 和 Flutter pub 依赖 |
+| 基础命令 | `bash`、`curl`、`python3`、`sha256sum`、`git`（可选） |
+| 构建工具 | `clang`、`cmake`、`ninja`、`pkg-config`、GTK3 开发库 |
+
+确认游戏是原生 Linux 版：
 
 ```bash
+GAME_DIR="${GAME_DIR:-$HOME/.local/share/Steam/steamapps/common/Hollow Knight Silksong}"
+test -f "$GAME_DIR/Hollow Knight Silksong_Data/Managed/Assembly-CSharp.dll" \
+  && echo "native Linux build"
+```
+
+如果检查失败，游戏可能是 Proton 版；本项目依赖原生 Linux 的 `Managed/` 程序集，
+不能直接使用。
+
+需要预先安装/下载的工具：
+
+| 工具 | 版本/用途 | 获取方式 |
+| --- | --- | --- |
+| .NET SDK | 8.0+，编译 C# 插件 | 系统包 `dotnet-sdk` 或 dotnet-install.sh |
+| Flutter | 3.50.0，构建 GUI | fvm 安装 |
+| fvm | Flutter 版本管理 | 官方脚本 / AUR / `dart pub global activate fvm` |
+| clang / cmake / ninja / pkg-config | Flutter Linux 构建 | 系统包 |
+| GTK3 开发库 | Flutter Linux 运行/构建 | `gtk3` / `libgtk-3-dev` |
+| curl / python3 / sha256sum | 下载并校验 BepInEx | 系统包 |
+| BepInEx 6 be.793 | 插件加载器（脚本自动下载） | `scripts/install_bepinex.sh` |
+
+Flutter 首次构建会联网执行 `pub get`，需要能访问 pub.dev，或者提前复制好 pub 缓存。
+
+### 1. 安装系统依赖
+
+Arch / Manjaro：
+
+```bash
+sudo pacman -S --needed base-devel clang cmake ninja pkgconf gtk3 curl python git
+```
+
+Debian / Ubuntu 对应包名：
+
+```bash
+sudo apt install build-essential clang cmake ninja-build pkg-config libgtk-3-dev curl python3 git
+```
+
+> `python3` 用于 BepInEx 安装脚本解压 zip；`sha256sum` 属于 coreutils。
+
+### 2. 环境变量
+
+| 变量 | 默认值 | 作用 |
+| --- | --- | --- |
+| `GAME_DIR` | `$HOME/.local/share/Steam/steamapps/common/Hollow Knight Silksong` | 游戏安装目录；Steam 库在别处时必须设置 |
+| `DOTNET_ROOT` | 未设置时自动尝试 `$HOME/.local_software/dotnet` | 自定义 .NET SDK 目录；系统 dotnet 不要设置 |
+| `FVM_BIN` | `$HOME/.local_software/fvm/bin/fvm` | fvm 可执行文件；不在默认位置时设置 |
+| `SILK_API_PORT` | `8765` | GUI 连接后端的端口 |
+| `SteamAppId` | 仅 `run_game_debug.sh` 内部设置 | 直接启动游戏时绕过 Steam 检查 |
+
+脚本都支持用环境变量覆盖默认路径。通常只需要设置游戏目录：
+
+```bash
+export GAME_DIR="$HOME/.local/share/Steam/steamapps/common/Hollow Knight Silksong"
+```
+
+如果 .NET SDK 安装在自定义目录：
+
+```bash
+export DOTNET_ROOT="$HOME/.local_software/dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+```
+
+如果使用系统包管理器安装的 dotnet（例如 `pacman -S dotnet-sdk`），**不要**设置
+`DOTNET_ROOT`，让 `dotnet` 使用 `/usr/bin/dotnet`。
+
+如果 fvm 不在默认位置：
+
+```bash
+export FVM_BIN="/path/to/fvm"       # 例如 ~/.local/bin/fvm
+export PATH="$(dirname "$FVM_BIN"):$PATH"
+```
+
+可选：端口冲突时修改 GUI 连接端口：
+
+```bash
+export SILK_API_PORT=8766
+```
+
+后端端口在首次运行游戏后生成的 `BepInEx/config/<插件GUID>.cfg` 中修改
+`[Server] Port`，并让 `SILK_API_PORT` 与之一致。
+
+把需要的 `export` 写进 `~/.bashrc` 或 `~/.zshrc`，然后 source 对应文件。
+
+### 3. 安装 .NET SDK 8+
+
+任选一种：
+
+**系统包（推荐）**
+
+```bash
+sudo pacman -S --needed dotnet-sdk
+dotnet --list-sdks
+```
+
+**用户目录安装**
+
+```bash
+curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+bash /tmp/dotnet-install.sh --channel 8.0 \
+  --install-dir "$HOME/.local_software/dotnet" --no-path
+export DOTNET_ROOT="$HOME/.local_software/dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+dotnet --list-sdks
+```
+
+插件目标框架是 `netstandard2.1`，但没有 NuGet 依赖；构建时直接引用游戏目录中的
+`BepInEx.Core.dll`、`BepInEx.Unity.Mono.dll`、`0Harmony.dll`、`UnityEngine*.dll`、
+`Assembly-CSharp.dll`、`PlayMaker.dll`。
+
+### 4. 安装 Flutter 3.50.0 与 fvm
+
+项目用 `gui/.fvmrc` 固定 Flutter 3.50.0。先安装 fvm（官方安装脚本、AUR 或
+`dart pub global activate fvm` 均可），确保 `fvm` 在 PATH 中，或设置 `FVM_BIN`。
+
+```bash
+cd /path/to/silksong_modify/gui
+fvm install 3.50.0
+fvm use 3.50.0
+fvm flutter config --enable-linux-desktop
+fvm flutter doctor -v
+```
+
+`flutter doctor` 的 Linux toolchain 应全部通过；缺 GTK3/clang/cmake/ninja 时回到第 1 步。
+
+> `build_gui.sh` 的查找顺序是：`$FVM_BIN` → PATH 中的 `fvm` → PATH 中的 `flutter`。
+> 如果使用系统 Flutter，请确保版本与 3.50.0 兼容。
+
+### 5. 安装 BepInEx 6
+
+```bash
+cd /path/to/silksong_modify
 ./scripts/install_bepinex.sh
 ```
 
-脚本会下载并校验 `BepInEx-Unity.Mono-linux-x64-6.0.0-be.793`，
-解压到游戏目录，并把 `run_bepinex.sh` 的 `executable_name` 设为
-`Hollow Knight Silksong`。
+脚本会下载并校验 `BepInEx-Unity.Mono-linux-x64-6.0.0-be.793`，解压到游戏目录，
+并把 `run_bepinex.sh` 的 `executable_name` 设为 `Hollow Knight Silksong`。
 
-> **不要使用 BepInEx 5**。在本机 Steam 原生 Linux 版（Unity 6 + Mono）上，
-> BepInEx 5 预加载器会报
-> `Your mono runtime and class libraries are out of sync`，插件不会加载。
+- 需要 `curl`、`python3`、`sha256sum`。
+- 需要预下载时可保存这份固定构建：
 
-### 2. 构建并安装插件
+  ```
+  URL:    https://builds.bepinex.dev/projects/bepinex_be/793/BepInEx-Unity.Mono-linux-x64-6.0.0-be.793%2Bdbc82f0.zip
+  SHA256: 492cee0b54ed978c3e14af62ce569d2488b48312e8089c7962ed37d400856560
+  ```
+
+- 离线机器可以提前下载同一个 zip，然后指定本地文件（仍会校验 SHA256）：
+
+  ```bash
+  BEPINEX_ZIP=/path/to/BepInEx-Unity.Mono-linux-x64-6.0.0-be.793+dbc82f0.zip \
+    ./scripts/install_bepinex.sh
+  ```
+
+- 如果游戏目录已有 BepInEx 5，脚本会拒绝覆盖；先删除旧的 `BepInEx/`，或设置
+  `FORCE=1` 强制替换。
+- 不要使用 BepInEx 5：原生 Linux + Unity 6 会报
+  `Your mono runtime and class libraries are out of sync`。
+- BepInEx 6 是 Bleeding Edge；游戏更新后如果插件不加载，可能需要换新的 BE 构建，
+  并同步修改脚本里的 URL 和 SHA256。
+
+### 6. 构建插件
 
 ```bash
 ./scripts/build_backend.sh
 ```
 
-等价于：
+脚本会读取 `GAME_DIR`，自动使用 `DOTNET_ROOT` 或 `$HOME/.local_software/dotnet`，
+执行：
 
 ```bash
-dotnet build backend/SilksongTrainer/SilksongTrainer.csproj -c Release
-cp backend/SilksongTrainer/bin/Release/SilksongTrainer.dll \
-   "$GAME_DIR/BepInEx/plugins/SilksongTrainer/"
+dotnet build backend/SilksongTrainer/SilksongTrainer.csproj -c Release -p:GameDir="$GAME_DIR"
 ```
 
-插件目标框架是 `netstandard2.1`（游戏程序集要求），引用游戏目录中的
-`BepInEx.Core.dll`、`BepInEx.Unity.Mono.dll`、`0Harmony.dll`、
-`UnityEngine*.dll`、`Assembly-CSharp.dll`、`PlayMaker.dll`。
+并把 `SilksongTrainer.dll` 复制到：
 
-### 3. 构建 GUI
+```bash
+$GAME_DIR/BepInEx/plugins/SilksongTrainer/SilksongTrainer.dll
+```
+
+### 7. 构建并运行 GUI
 
 ```bash
 ./scripts/build_gui.sh
 ./scripts/run_gui.sh
 ```
 
-### 开发时直接启动游戏
+构建产物在：
+
+```bash
+gui/build/linux/x64/release/bundle/silksong_trainer
+```
+
+GUI 通过 HTTP 连接 `127.0.0.1:8765`，或使用 `SILK_API_PORT` 指定的端口。
+
+### 8. Steam 设置与首次运行
+
+1. 确认游戏使用原生 Linux 版，而不是 Proton。
+2. Steam → 库 → 右键 *Hollow Knight: Silksong* → 属性 → 启动选项：
+
+   ```
+   ./run_bepinex.sh %command%
+   ```
+
+3. 从 Steam 启动游戏。
+4. 检查插件是否加载：
+
+   ```bash
+   grep "Silksong Trainer ready" "$GAME_DIR/BepInEx/LogOutput.log"
+   ```
+
+5. 启动 GUI，左下角出现「后端已连接」；进入存档后即可使用。
+
+### 9. 迁移项目文件时的注意事项
+
+- 复制/克隆仓库后，确认脚本可执行：
+
+  ```bash
+  chmod +x scripts/*.sh
+  ```
+
+- **不要复用** `gui/build/`、`gui/.dart_tool/`、`backend/bin/`、`backend/obj/`；
+  这些是上一台机器的产物，重新构建即可。
+- `gui/.fvmrc` 会固定 Flutter 版本；新机器执行 `fvm install 3.50.0`。
+- `GAME_DIR` 只影响构建和安装，不会把游戏文件复制进仓库。
+
+### 10. 开发时直接启动游戏
 
 ```bash
 ./scripts/run_game_debug.sh -screen-fullscreen 0 -screen-width 1280 -screen-height 800
 ```
 
-该脚本会设置 `SteamAppId=1030300` 以绕过游戏的「必须从 Steam 启动」检查。
+脚本会设置 `SteamAppId=1030300`，绕过游戏「必须从 Steam 启动」的检查。
 正常游玩仍建议从 Steam 启动。
+
+### 11. 常见问题
+
+| 现象 | 处理 |
+| --- | --- |
+| `dotnet: command not found` | 安装 .NET SDK；若用自定义目录，设置 `DOTNET_ROOT` 和 `PATH`；不要把 `DOTNET_ROOT` 指向不存在的目录 |
+| `fvm: command not found` | 安装 fvm 并加入 PATH，或设置 `FVM_BIN`；也可以直接用系统 `flutter` |
+| `No pubspec.yaml file found` | 使用 `scripts/build_gui.sh`，或先 `cd gui` |
+| `BepInEx 6 not found` | 先运行 `scripts/install_bepinex.sh` |
+| 日志出现 `mono runtime and class libraries are out of sync` | 误用了 BepInEx 5；换成 BepInEx 6 |
+| GUI 显示「后端未连接」 | 确认 Steam 启动项、游戏已启动、端口没有被占用；检查 `BepInEx/LogOutput.log` |
+| 游戏更新后插件不加载 | 重新 `./scripts/build_backend.sh`；必要时更新 BepInEx 6 BE 构建 |
+| `Permission denied` | `chmod +x scripts/*.sh`，并确保当前用户对游戏目录有写权限 |
+| Flutter 报 GTK/clang/cmake 缺失 | 安装第 1 步的系统依赖，再 `fvm flutter doctor -v` |
+
+### 12. 迁移验证清单
+
+- [ ] `dotnet --list-sdks` 能看到 8+ SDK
+- [ ] `fvm flutter doctor -v` 的 Linux toolchain 全部通过
+- [ ] `$GAME_DIR/Hollow Knight Silksong_Data/Managed/Assembly-CSharp.dll` 存在
+- [ ] `./scripts/install_bepinex.sh` 成功
+- [ ] `./scripts/build_backend.sh` 成功
+- [ ] `./scripts/build_gui.sh` 成功
+- [ ] Steam 启动项已设置 `./run_bepinex.sh %command%`
+- [ ] `BepInEx/LogOutput.log` 出现 `Silksong Trainer ready`
+- [ ] GUI 左下角显示「后端已连接」
 
 ## HTTP API
 
@@ -191,7 +415,7 @@ backend/SilksongTrainer/   BepInEx 6 插件（C#，netstandard2.1）
   Collectibles.cs          跳蚤地图标记、收集品清单与当前场景坐标
   Patches.cs               HarmonyX 补丁
 gui/                       Flutter Linux 桌面端
-  lib/main.dart            五个页面与轮询逻辑
+  lib/main.dart            七个页面与轮询逻辑
   lib/api.dart             HTTP 客户端
   lib/theme.dart           深色主题
   lib/widgets.dart         卡片、滑条、开关等组件
