@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'map/map_page.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -49,7 +50,6 @@ class _TrainerHomeState extends State<TrainerHome> {
   bool _showLockedTools = false;
   String _toolType = '全部';
   String _toolQuery = '';
-  DateTime _lastToolsFetch = DateTime.fromMillisecondsSinceEpoch(0);
   final TextEditingController _toolSearchController = TextEditingController();
 
   Map<String, dynamic>? _fleaData;
@@ -58,7 +58,6 @@ class _TrainerHomeState extends State<TrainerHome> {
   bool _collectLoading = false;
   String _collectFilter = '全部';
   String _collectQuery = '';
-  DateTime _lastCollectFetch = DateTime.fromMillisecondsSinceEpoch(0);
   final TextEditingController _collectSearchController =
       TextEditingController();
 
@@ -66,7 +65,8 @@ class _TrainerHomeState extends State<TrainerHome> {
     (Icons.dashboard_outlined, '总览', '状态与快捷操作'),
     (Icons.tune_rounded, '数值', '生命 · 丝线 · 货币'),
     (Icons.diamond_outlined, '饰品', '不占槽位被动生效'),
-    (Icons.map_outlined, '收集品', '跳蚤标记 · 收集状态'),
+    (Icons.collections_bookmark_outlined, '收集品', '跳蚤标记 · 收集状态'),
+    (Icons.map_outlined, '地图', '全收集品互动地图'),
     (Icons.auto_awesome_outlined, '技能', '能力与升级'),
     (Icons.bolt_outlined, '作弊', '无敌 · 秒杀 · 变速'),
     (Icons.info_outline_rounded, '关于', '安装与说明'),
@@ -126,7 +126,6 @@ class _TrainerHomeState extends State<TrainerHome> {
   Future<void> _refreshTools() async {
     if (_toolsLoading || !_online || !_inGame) return;
     _toolsLoading = true;
-    _lastToolsFetch = DateTime.now();
     try {
       final result = await _api.tools();
       final raw = result['tools'];
@@ -168,7 +167,6 @@ class _TrainerHomeState extends State<TrainerHome> {
   Future<void> _refreshCollectibles() async {
     if (_collectLoading || !_online || !_inGame) return;
     _collectLoading = true;
-    _lastCollectFetch = DateTime.now();
     try {
       final results = await Future.wait([
         _api.fleas(),
@@ -367,16 +365,19 @@ class _TrainerHomeState extends State<TrainerHome> {
                 Expanded(
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 180),
-                    child: SingleChildScrollView(
-                      key: ValueKey(_page),
-                      padding: const EdgeInsets.fromLTRB(26, 18, 26, 32),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1120),
-                          child: _pageBody(),
-                        ),
-                      ),
-                    ),
+                    child: _page == 4
+                        ? const MapPage(key: ValueKey('map-page'))
+                        : SingleChildScrollView(
+                            key: ValueKey(_page),
+                            padding: const EdgeInsets.fromLTRB(26, 18, 26, 32),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 1120),
+                                child: _pageBody(),
+                              ),
+                            ),
+                          ),
                   ),
                 ),
               ],
@@ -658,8 +659,10 @@ class _TrainerHomeState extends State<TrainerHome> {
       case 3:
         return _collectiblesPage();
       case 4:
-        return _skillsPage();
+        return const SizedBox.shrink();
       case 5:
+        return _skillsPage();
+      case 6:
         return _cheatsPage();
       default:
         return _aboutPage();

@@ -18,6 +18,9 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
   工具描述取自游戏本地化文本，跟随游戏语言。
 - **收集品**：读取全部收集品的名称、描述、数量与收集状态；跳蚤可按区域解锁官方
   地图标记，在所有已绘制地图的区域显示未收集跳蚤；当前场景的独特收集品显示世界坐标。
+- **全地图**：Flutter 原生互动地图页，内置 750 个收集品点位、24 个分类、地图原画与 201 个图标；
+  支持滚轮缩放、拖拽平移、分类过滤、搜索、详情卡片（获取提示、鱼类概率）和手动“已收集”标记。
+  地图页离线可用，手动标记保存在本地，目前不与游戏存档自动同步。
 - **作弊**：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
   禁用丝线流失、快速治疗、游戏速度（25%～300%）。
 - **攻击丝线收益**：命中敌人获得的丝线按百分比放大（100%～500%），
@@ -33,6 +36,8 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
 
 ![收集品](docs/screenshots/collectibles.png)
 
+![全地图](docs/screenshots/map.png)
+
 ## 工作原理
 
 ```mermaid
@@ -47,6 +52,27 @@ flowchart LR
   `CheatManager` 静态开关。
 - 所有 Unity API 调用都在主线程执行；HTTP 线程只负责解析请求和排队。
 - API 只监听 `127.0.0.1:8765`，不对外网开放。
+
+## 全地图数据与版权
+
+- 地图页的静态资源从 `silksong_maps` 导入到 `gui/assets/map/`：
+  - `items.json`：750 个点位、24 个分类、49 个区域标签、66 个房间
+  - `map.webp`：4380×3015 地图原画
+  - `icons/`：201 个点位图标
+- 点位数据与中文文案整理自开源项目
+  [mrtinotano/SilksongCompletionMap](https://github.com/mrtinotano/SilksongCompletionMap)（MIT）。
+  地图原画、图标及游戏名称版权归 Team Cherry 所有，本项目为非官方同人作品。
+- 手动“已收集”标记、分类开关和“隐藏已收集”保存在
+  `$XDG_CONFIG_HOME/silksong-trainer/map_progress.json`（未设置时使用
+  `~/.config/silksong-trainer/map_progress.json`），不会修改游戏存档。
+- 源数据更新后重新导入并构建：
+
+  ```bash
+  python3 tools/import_silksong_maps.py /path/to/silksong_maps
+  ./scripts/build_gui.sh
+  ```
+
+- 地图页完全离线，不依赖游戏运行；目前只支持手动标记，尚未与游戏内收集状态自动同步。
 
 ## 快速开始（当前机器已构建）
 
@@ -294,6 +320,7 @@ gui/build/linux/x64/release/bundle/silksong_trainer
 ```
 
 GUI 通过 HTTP 连接 `127.0.0.1:8765`，或使用 `SILK_API_PORT` 指定的端口。
+地图资源（约 2.9 MB）已放在 `gui/assets/map/`，会随 Flutter assets 自动打包，无需额外依赖。
 
 ### 8. Steam 设置与首次运行
 
@@ -415,10 +442,17 @@ backend/SilksongTrainer/   BepInEx 6 插件（C#，netstandard2.1）
   Collectibles.cs          跳蚤地图标记、收集品清单与当前场景坐标
   Patches.cs               HarmonyX 补丁
 gui/                       Flutter Linux 桌面端
-  lib/main.dart            七个页面与轮询逻辑
+  lib/main.dart            导航与业务页面
   lib/api.dart             HTTP 客户端
   lib/theme.dart           深色主题
   lib/widgets.dart         卡片、滑条、开关等组件
+  lib/map/                 原生全地图页
+    map_page.dart          筛选面板、搜索、详情卡、进度
+    map_canvas.dart        缩放拖拽与 CustomPainter 绘制
+    map_data.dart          750 个点位的数据模型
+    map_store.dart         已收集标记本地持久化
+  assets/map/              地图资源（items.json / map.webp / icons）
+tools/import_silksong_maps.py  从 silksong_maps 导入地图数据与资源
 scripts/                   安装、构建、运行、卸载脚本
 docs/research.md           机制研究与现有修改器分析
 ```
@@ -450,6 +484,8 @@ docs/research.md           机制研究与现有修改器分析
 - 除跳蚤外，游戏没有收集品的全局位置数据库；跨场景地图标记需要预生成场景坐标库，
   当前版本未实现，只提供清单、收集状态和当前场景的世界坐标。
 - 收集品清单可能包含后期内容与名称剧透，可用「未收集 / 已收集」筛选。
+- 全地图页的“已收集”标记是本地手动记录，不读取游戏存档；地图点位是静态数据快照，
+  游戏更新后需要重新运行 `tools/import_silksong_maps.py` 导入。
 - 「饰品」与「收集品」页不再后台轮询：进入页面或点击右上角刷新时才读取。
   菜单与场景加载期间，插件会直接拒绝主线程命令并取消已超时的请求，避免加载完成后
   一次性执行积压任务造成卡顿。
