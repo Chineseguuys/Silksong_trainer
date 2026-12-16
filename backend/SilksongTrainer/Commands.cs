@@ -34,6 +34,10 @@ public static class Commands
                 return RunMain(Collectibles.BuildCollectiblesJson);
             case "/api/collectibles/scene":
                 return RunMain(Collectibles.BuildSceneCollectiblesJson);
+            case "/api/pd":
+                return GetPdFields(query);
+            case "/api/crests":
+                return RunMain(GameStatus.BuildCrestsJson);
             default:
                 return Err("unknown endpoint");
         }
@@ -58,6 +62,12 @@ public static class Commands
         }
 
         return result ?? Err("no result");
+    }
+
+    private static string GetPdFields(Dictionary<string, string> query)
+    {
+        query.TryGetValue("fields", out string fields);
+        return RunMain(() => GameStatus.BuildPdJson(fields ?? string.Empty));
     }
 
     private static string SetFleaPins(Dictionary<string, string> query)

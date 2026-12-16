@@ -146,6 +146,9 @@ class MapData {
         fish: fish,
         order: order++,
         haystack: '$name $area $catName $fishNames'.toLowerCase(),
+        pd: it['pd'] as String?,
+        nk: it['nk'] as String?,
+        en: it['en'] as String?,
       ));
     }
 
@@ -196,6 +199,9 @@ class MapItem {
     required this.fish,
     required this.order,
     required this.haystack,
+    this.pd,
+    this.nk,
+    this.en,
   });
 
   final String id;
@@ -210,6 +216,15 @@ class MapItem {
   final List<MapFish> fish;
   final int order;
   final String haystack;
+
+  /// Exact PlayerData field name from the upstream completion map, if any.
+  final String? pd;
+
+  /// Localisation/type key from upstream data (used for crests / relic types).
+  final String? nk;
+
+  /// Upstream English/internal item name (used to match ToolItem/CollectableItem).
+  final String? en;
 }
 
 class MapFish {

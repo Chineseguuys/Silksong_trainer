@@ -5,13 +5,17 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../api.dart';
 import '../theme.dart';
 import 'map_canvas.dart';
 import 'map_data.dart';
+import 'map_status.dart';
 import 'map_store.dart';
 
 class MapPage extends StatefulWidget {
-  const MapPage({super.key});
+  const MapPage({super.key, required this.api});
+
+  final TrainerApi api;
 
   @override
   State<MapPage> createState() => _MapPageState();
@@ -32,6 +36,13 @@ class _MapPageState extends State<MapPage> {
   bool _loading = true;
   String? _error;
   bool _mapImageFailed = false;
+
+  // Exact per-location status read from the game (see map_status.dart).
+  Map<String, bool> _autoStatus = {};
+  bool _gameStatusLoaded = false;
+  bool _gameStatusInGame = false;
+  bool _refreshingStatus = false;
+  String? _gameStatusError;
 
   final Set<String> _collapsedGroups = {};
   final TextEditingController _searchController = TextEditingController();
@@ -83,6 +94,7 @@ class _MapPageState extends State<MapPage> {
       });
 
       unawaited(_loadImages(data));
+      unawaited(_refreshGameStatus(data));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -134,6 +146,85 @@ class _MapPageState extends State<MapPage> {
     }
   }
 
+  Future<void> _refreshGameStatus([MapData? data]) async {
+    final mapData = data ?? _data;
+    if (mapData == null || _refreshingStatus) return;
+    setState(() => _refreshingStatus = true);
+
+    try {
+      final pdFields = <String>{
+        for (final item in mapData.items)
+          if (item.pd != null && item.pd!.isNotEmpty) item.pd!,
+        'HasSlabKeyA',
+        'HasSlabKeyB',
+        'HasSlabKeyC',
+      }.toList();
+
+      final results = await Future.wait([
+        widget.api.pd(pdFields),
+        widget.api.tools(),
+        widget.api.collectibles(),
+        widget.api.crests(),
+      ]);
+
+      final status = MapGameStatus.fromApi(
+        pdResponse: results[0],
+        toolsResponse: results[1],
+        collectiblesResponse: results[2],
+        crestsResponse: results[3],
+      );
+
+      final resolved = <String, bool>{};
+      if (status.inGame) {
+        final coreCats = {
+          for (final c in mapData.categories)
+            if (c.defaultOn) c.id,
+        };
+        for (final item in mapData.items) {
+          if (!coreCats.contains(item.cat)) continue;
+          final value = status.resolve(item);
+          if (value != null) {
+            resolved[item.id] = value;
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _autoStatus = resolved;
+        _gameStatusLoaded = true;
+        _gameStatusInGame = status.inGame;
+        _refreshingStatus = false;
+        _gameStatusError = status.inGame ? null : '未进入游戏存档';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _autoStatus = {};
+        _gameStatusLoaded = false;
+        _gameStatusInGame = false;
+        _refreshingStatus = false;
+        _gameStatusError = '未连接游戏，使用手动标记';
+      });
+    }
+  }
+
+  bool _isCollected(MapItem item) {
+    final auto = _autoStatus[item.id];
+    if (auto != null) return auto;
+    return _done.contains(item.id);
+  }
+
+  Set<String> _effectiveDone(MapData data) {
+    final result = <String>{};
+    for (final item in data.items) {
+      if (_isCollected(item)) {
+        result.add(item.id);
+      }
+    }
+    return result;
+  }
+
   void _saveProgress() {
     unawaited(MapStore.save(
       done: _done,
@@ -159,6 +250,9 @@ class _MapPageState extends State<MapPage> {
   }
 
   void _toggleDone(String id) {
+    // Exact game status is authoritative; only manual/aggregate items can be
+    // toggled by hand.
+    if (_autoStatus.containsKey(id)) return;
     setState(() {
       if (_done.contains(id)) {
         _done.remove(id);
@@ -183,8 +277,8 @@ class _MapPageState extends State<MapPage> {
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: SilkColors.border),
         ),
-        title: const Text('清空已收集标记'),
-        content: const Text('只会清除地图页保存的手动标记，不会影响游戏存档。'),
+        title: const Text('清空手动标记'),
+        content: const Text('只会清除地图页保存的手动标记，不会影响游戏存档或游戏内自动状态。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -207,7 +301,7 @@ class _MapPageState extends State<MapPage> {
     var count = 0;
     for (final item in data.items) {
       if (!_enabledCats.contains(item.cat)) continue;
-      if (_hideDone && _done.contains(item.id)) continue;
+      if (_hideDone && _isCollected(item)) continue;
       if (q.isNotEmpty && !item.haystack.contains(q)) continue;
       count++;
     }
@@ -259,12 +353,13 @@ class _MapPageState extends State<MapPage> {
 
     final data = _data!;
     final selected = _selectedId != null ? data.itemById[_selectedId] : null;
+    final effectiveDone = _effectiveDone(data);
 
     return ColoredBox(
       color: const Color(0xFF0B0D12),
       child: Row(
         children: [
-          if (_panelOpen) _buildPanel(data),
+          if (_panelOpen) _buildPanel(data, effectiveDone),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -277,7 +372,7 @@ class _MapPageState extends State<MapPage> {
                         mapImage: _mapImage,
                         icons: _icons,
                         enabledCats: _enabledCats,
-                        done: _done,
+                        done: effectiveDone,
                         hideDone: _hideDone,
                         query: _query,
                         selectedId: _selectedId,
@@ -369,13 +464,13 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
-  Widget _buildPanel(MapData data) {
+  Widget _buildPanel(MapData data, Set<String> effectiveDone) {
     final groups = _groups(data);
     final allCategories = data.allCategoryIds.toSet();
     final coreCategories = data.coreCategoryIds.toSet();
     final doneByCat = <String, int>{};
     for (final item in data.items) {
-      if (_done.contains(item.id)) {
+      if (effectiveDone.contains(item.id)) {
         doneByCat[item.cat] = (doneByCat[item.cat] ?? 0) + 1;
       }
     }
@@ -438,7 +533,7 @@ class _MapPageState extends State<MapPage> {
                         ),
                       ),
                       Text(
-                        '已收集 ${_done.length}',
+                        '已收集 ${effectiveDone.length}',
                         style: const TextStyle(
                           color: SilkColors.textDim,
                           fontSize: 11.5,
@@ -475,6 +570,53 @@ class _MapPageState extends State<MapPage> {
                     ],
                   ),
                   const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _refreshingStatus
+                        ? null
+                        : () => _refreshGameStatus(),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      side: const BorderSide(color: SilkColors.border),
+                      foregroundColor: SilkColors.text,
+                    ),
+                    icon: _refreshingStatus
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.sync_rounded, size: 16),
+                    label: Text(
+                      _autoStatus.isEmpty
+                          ? '同步游戏状态'
+                          : '同步游戏状态（自动 ${_autoStatus.length} 项）',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                  if (_gameStatusLoaded && _gameStatusInGame)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 5),
+                      child: Text(
+                        '精确点位已按游戏存档自动标记；聚合类仍使用手动标记。',
+                        style: TextStyle(
+                          color: SilkColors.textDim,
+                          fontSize: 10.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    )
+                  else if (_gameStatusError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        _gameStatusError!,
+                        style: const TextStyle(
+                          color: SilkColors.textDim,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
                   for (final group in groups) _buildGroup(group, doneByCat),
                   const SizedBox(height: 6),
                   Row(
@@ -506,7 +648,7 @@ class _MapPageState extends State<MapPage> {
                         foregroundColor: SilkColors.textDim,
                       ),
                       child: const Text(
-                        '清空已收集标记',
+                        '清空手动标记',
                         style: TextStyle(
                           fontSize: 11.5,
                           decoration: TextDecoration.underline,
@@ -802,7 +944,8 @@ class _MapPageState extends State<MapPage> {
   };
 
   Widget _buildInfoCard(MapItem item) {
-    final isDone = _done.contains(item.id);
+    final auto = _autoStatus[item.id];
+    final isDone = auto ?? _done.contains(item.id);
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xF511151E),
@@ -915,27 +1058,54 @@ class _MapPageState extends State<MapPage> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _toggleDone(item.id),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      foregroundColor: isDone
-                          ? SilkColors.green
-                          : SilkColors.text,
-                      backgroundColor: isDone
-                          ? const Color(0xFF223326)
-                          : null,
-                      side: BorderSide(
-                        color: isDone
-                            ? const Color(0xFF4F8A63)
-                            : SilkColors.border,
-                      ),
-                    ),
-                    child: Text(
-                      isDone ? '✓ 已收集（点击取消）' : '标记为已收集',
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                  ),
+                  child: auto != null
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: auto
+                                ? const Color(0xFF223326)
+                                : const Color(0xFF1A2030),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: auto
+                                  ? const Color(0xFF4F8A63)
+                                  : SilkColors.border,
+                            ),
+                          ),
+                          child: Text(
+                            auto
+                                ? '✓ 游戏内已收集（自动）'
+                                : '游戏内未收集（自动）',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: auto
+                                  ? SilkColors.green
+                                  : SilkColors.textDim,
+                            ),
+                          ),
+                        )
+                      : OutlinedButton(
+                          onPressed: () => _toggleDone(item.id),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            foregroundColor: isDone
+                                ? SilkColors.green
+                                : SilkColors.text,
+                            backgroundColor: isDone
+                                ? const Color(0xFF223326)
+                                : null,
+                            side: BorderSide(
+                              color: isDone
+                                  ? const Color(0xFF4F8A63)
+                                  : SilkColors.border,
+                            ),
+                          ),
+                          child: Text(
+                            isDone ? '✓ 已收集（点击取消）' : '标记为已收集',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 6),
                 _infoButton(

@@ -366,7 +366,7 @@ class _TrainerHomeState extends State<TrainerHome> {
                   child: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 180),
                     child: _page == 4
-                        ? const MapPage(key: ValueKey('map-page'))
+                        ? MapPage(key: const ValueKey('map-page'), api: _api)
                         : SingleChildScrollView(
                             key: ValueKey(_page),
                             padding: const EdgeInsets.fromLTRB(26, 18, 26, 32),

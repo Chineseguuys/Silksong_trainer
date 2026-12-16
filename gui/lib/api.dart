@@ -47,6 +47,11 @@ class TrainerApi {
   Future<Map<String, dynamic>> sceneCollectibles() =>
       _request('/api/collectibles/scene');
 
+  Future<Map<String, dynamic>> pd(List<String> fields) =>
+      _request('/api/pd', {'fields': fields.join(',')});
+
+  Future<Map<String, dynamic>> crests() => _request('/api/crests');
+
   Future<Map<String, dynamic>> _request(
     String path, [
     Map<String, String>? query,

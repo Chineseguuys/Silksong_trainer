@@ -31,6 +31,26 @@ def rewrite_icon_paths(value):
     return value
 
 
+def load_raw_items(src: Path) -> dict:
+    """Load the upstream items.json (it carries pd/nk/English-name metadata).
+
+    silksong_maps keeps it in scripts/.cache after build_data.py runs, and a
+    fresh upstream checkout has it under web/data/items.json.
+    """
+    candidates = [
+        src / "scripts" / ".cache" / "web__data__items.json",
+        src / "web" / "data" / "items.json",
+    ]
+    for path in candidates:
+        if path.exists():
+            try:
+                items = json.loads(path.read_text(encoding="utf-8"))
+                return {str(it.get("id")): it for it in items}
+            except Exception as exc:
+                print(f"Warning: could not parse {path}: {exc}", file=sys.stderr)
+    return {}
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
@@ -55,10 +75,29 @@ def main() -> int:
 
     payload = json.loads(match.group(1))
     payload = rewrite_icon_paths(payload)
+
+    raw_by_id = load_raw_items(src)
+    if not raw_by_id:
+        print(
+            "Warning: upstream raw items.json not found; pd/nk/en mapping metadata "
+            "will be empty and automatic collection sync will be unavailable.",
+            file=sys.stderr,
+        )
+
+    with_pd = 0
+    for item in payload.get("items", []):
+        raw = raw_by_id.get(str(item.get("id")))
+        item["pd"] = raw.get("pd") if raw else None
+        item["nk"] = raw.get("nk") if raw else None
+        item["en"] = raw.get("name") if raw else None
+        if item.get("pd"):
+            with_pd += 1
+
     payload["_meta"] = {
         "source": "mrtinotano/SilksongCompletionMap (MIT)",
         "importedFrom": "silksong_maps",
         "note": "Map art, icons and game names belong to Team Cherry.",
+        "mappingMetadata": bool(raw_by_id),
     }
 
     dest.mkdir(parents=True, exist_ok=True)
@@ -78,7 +117,7 @@ def main() -> int:
     print(
         f"Imported {len(payload.get('items', []))} items, "
         f"{len(payload.get('categories', []))} categories, "
-        f"{copied} icons -> {dest}"
+        f"{copied} icons, {with_pd} pd mappings -> {dest}"
     )
     return 0
 
