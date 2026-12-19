@@ -1,0 +1,440 @@
+{
+ "version": 1,
+ "generated_by": "tools/rebuild_map_from_game.py",
+ "note": "Sea of Sorrow DLC island panels separated from raw scene coordinates",
+ "bounds": [
+  -417.746,
+  36.543,
+  88.0,
+  47.11
+ ],
+ "image_size": [
+  5632,
+  3015
+ ],
+ "px_per_unit": 64,
+ "groups": {
+  "Bay_Fort": {
+   "path": "Game_Map_Hornet/Bay_Fort/Bay_Fort",
+   "label": "劫掠者堡垒",
+   "label_key": "BAY_LOCATION_FORT",
+   "shift": [
+    5.1553,
+    4.164
+   ],
+   "panel_px": [
+    3520,
+    340,
+    1167,
+    448
+   ],
+   "source_bbox": [
+    -367.901,
+    67.17,
+    18.231,
+    7.006
+   ]
+  },
+  "Kelp_Forest": {
+   "path": "Game_Map_Hornet/Kelp_Forest/Kelp_Forest",
+   "label": "溺亡海渊",
+   "label_key": "BAY_DEEPCAVE",
+   "shift": [
+    4.147,
+    0.6105
+   ],
+   "panel_px": [
+    3520,
+    968,
+    1117,
+    443
+   ],
+   "source_bbox": [
+    -366.893,
+    61.0,
+    17.446,
+    6.918
+   ]
+  },
+  "Bay_Mansion": {
+   "path": "Game_Map_Hornet/Undersea/Bay_Mansion",
+   "label": "盐沫庄园",
+   "label_key": "BAY_LOCATION_MANSION",
+   "shift": [
+    6.0624,
+    -11.5263
+   ],
+   "panel_px": [
+    3520,
+    1591,
+    858,
+    259
+   ],
+   "source_bbox": [
+    -368.808,
+    66.269,
+    13.409,
+    4.051
+   ]
+  },
+  "Bay_Island_Test": {
+   "path": "Game_Map_Hornet/Undersea/Bay_Island_Test",
+   "label": "尖滩礁",
+   "label_key": "BAY_LOCATION_REEF",
+   "shift": [
+    3.0609,
+    -17.5302
+   ],
+   "panel_px": [
+    3520,
+    2030,
+    1056,
+    150
+   ],
+   "source_bbox": [
+    -365.807,
+    67.125,
+    16.493,
+    2.34
+   ]
+  },
+  "Bay_Island": {
+   "path": "Game_Map_Hornet/BlueIsland/Bay_Island",
+   "label": "加莫加",
+   "label_key": "BAY_LOCATION_BLUEISLAND",
+   "shift": [
+    22.391,
+    7.8794
+   ],
+   "panel_px": [
+    4815,
+    340,
+    668,
+    487
+   ],
+   "source_bbox": [
+    -364.903,
+    62.86,
+    10.433,
+    7.602
+   ]
+  },
+  "Bay_Island_Clam": {
+   "path": "Game_Map_Hornet/Undersea/Bay_Island_Clam",
+   "label": "蛤咬湾",
+   "label_key": "BAY_LOCATION_CLAM",
+   "shift": [
+    23.7342,
+    -3.316
+   ],
+   "panel_px": [
+    4815,
+    1007,
+    612,
+    260
+   ],
+   "source_bbox": [
+    -366.246,
+    67.167,
+    9.556,
+    4.068
+   ]
+  },
+  "Bay_Island_Tavern": {
+   "path": "Game_Map_Hornet/Undersea/Bay_Island_Tavern",
+   "label": "咸壳酒馆",
+   "label_key": "BAY_LOCATION_TAVERN",
+   "shift": [
+    23.6803,
+    -8.8045
+   ],
+   "panel_px": [
+    4815,
+    1447,
+    664,
+    172
+   ],
+   "source_bbox": [
+    -366.192,
+    67.157,
+    10.382,
+    2.691
+   ]
+  },
+  "Bay_Island_Twins": {
+   "path": "Game_Map_Hornet/Undersea/Bay_Island_Twins",
+   "label": "双子岛",
+   "label_key": "BAY_LOCATION_TWINS",
+   "shift": [
+    21.9957,
+    -14.1874
+   ],
+   "panel_px": [
+    4815,
+    1799,
+    681,
+    166
+   ],
+   "source_bbox": [
+    -364.507,
+    67.144,
+    10.639,
+    2.587
+   ]
+  },
+  "Galleon": {
+   "path": "Game_Map_Hornet/Galleon/Galleon",
+   "label": "无畏号",
+   "label_key": "AREA_PIRATE_FLAGSHIP",
+   "shift": [
+    21.2704,
+    -19.1561
+   ],
+   "panel_px": [
+    4815,
+    2145,
+    546,
+    173
+   ],
+   "source_bbox": [
+    -363.782,
+    66.594,
+    8.524,
+    2.7
+   ]
+  },
+  "Bay_Island_Pillars": {
+   "path": "Game_Map_Hornet/Undersea/Bay_Island_Pillars",
+   "label": "大石柱群",
+   "label_key": "BAY_LOCATION_PILLARS",
+   "shift": [
+    20.5914,
+    -25.4788
+   ],
+   "panel_px": [
+    4815,
+    2498,
+    341,
+    189
+   ],
+   "source_bbox": [
+    -363.103,
+    67.151,
+    5.33,
+    2.95
+   ]
+  }
+ },
+ "room_groups": {
+  "Bay_Cave_01": "Kelp_Forest",
+  "Bay_Cave_01_sub": "Kelp_Forest",
+  "Bay_Cave_02": "Kelp_Forest",
+  "Bay_Cave_03": "Kelp_Forest",
+  "Bay_Cave_04": "Kelp_Forest",
+  "Bay_Cave_05": "Kelp_Forest",
+  "Bay_Cave_05_right": "Kelp_Forest",
+  "Bay_Cave_05_shortcut": "Kelp_Forest",
+  "Bay_Cave_05_top": "Kelp_Forest",
+  "Bay_Cave_06": "Kelp_Forest",
+  "Bay_Cave_07": "Kelp_Forest",
+  "Bay_Cave_07_top": "Kelp_Forest",
+  "Bay_Cave_08": "Kelp_Forest",
+  "Bay_Cave_08_left": "Kelp_Forest",
+  "Bay_Cave_09": "Kelp_Forest",
+  "Bay_Cave_10": "Kelp_Forest",
+  "Bay_Cave_11": "Kelp_Forest",
+  "Bay_Cave_11_bot": "Kelp_Forest",
+  "Bay_Cave_11_right": "Kelp_Forest",
+  "Bay_Cave_12": "Kelp_Forest",
+  "Bay_Cave_12_bot": "Kelp_Forest",
+  "Bay_Cave_Sub": "Kelp_Forest",
+  "Bay_Fort_01": "Bay_Fort",
+  "Bay_Fort_01_Main": "Bay_Fort",
+  "Bay_Fort_01_sub": "Bay_Fort",
+  "Bay_Fort_02": "Bay_Fort",
+  "Bay_Fort_03": "Bay_Fort",
+  "Bay_Fort_04": "Bay_Fort",
+  "Bay_Fort_04_right": "Bay_Fort",
+  "Bay_Fort_05": "Bay_Fort",
+  "Bay_Fort_06": "Bay_Fort",
+  "Bay_Fort_06_Main": "Bay_Fort",
+  "Bay_Fort_07": "Bay_Fort",
+  "Bay_Fort_07_Main": "Bay_Fort",
+  "Bay_Fort_08": "Bay_Fort",
+  "Bay_Fort_08_bot": "Bay_Fort",
+  "Bay_Fort_09": "Bay_Fort",
+  "Bay_Fort_10": "Bay_Fort",
+  "Bay_Fort_10_Main": "Bay_Fort",
+  "Bay_Fort_11": "Bay_Fort",
+  "Bay_Fort_11_Shortcut": "Bay_Fort",
+  "Bay_Fort_11_right": "Bay_Fort",
+  "Bay_Fort_11_right_brig": "Bay_Fort",
+  "Bay_Fort_12": "Bay_Fort",
+  "Bay_Fort_13": "Bay_Fort",
+  "Bay_Fort_14": "Bay_Fort",
+  "Bay_Fort_14_left": "Bay_Fort",
+  "Bay_Fort_15": "Bay_Fort",
+  "Bay_Fort_16": "Bay_Fort",
+  "Bay_Fort_16_right": "Bay_Fort",
+  "Bay_Fort_Sub": "Bay_Fort",
+  "Bay_Fort_Top_Left": "Bay_Fort",
+  "Bay_Fort_Top_Right": "Bay_Fort",
+  "Bay_Fort_edge": "Bay_Fort",
+  "Bay_Island": "Bay_Island",
+  "Bay_Island_Basement": "Bay_Island",
+  "Bay_Island_Basement After": "Bay_Island",
+  "Bay_Island_Basement_03": "Bay_Island",
+  "Bay_Island_Basement_03_sub": "Bay_Island",
+  "Bay_Island_Basement_Bot": "Bay_Island",
+  "Bay_Island_Basement_Bot_Left": "Bay_Island",
+  "Bay_Island_Basement_Main After": "Bay_Island",
+  "Bay_Island_Clam": "Bay_Island_Clam",
+  "Bay_Island_Clam_Bot": "Bay_Island_Clam",
+  "Bay_Island_Clam_Top": "Bay_Island_Clam",
+  "Bay_Island_Clam_sub": "Bay_Island_Clam",
+  "Bay_Island_Lab": "Bay_Island",
+  "Bay_Island_Left": "Bay_Island",
+  "Bay_Island_Pillars": "Bay_Island_Pillars",
+  "Bay_Island_Pillars_Top": "Bay_Island_Pillars",
+  "Bay_Island_Pillars_sub": "Bay_Island_Pillars",
+  "Bay_Island_Right": "Bay_Island",
+  "Bay_Island_Tavern": "Bay_Island_Tavern",
+  "Bay_Island_Tavern_Bot": "Bay_Island_Tavern",
+  "Bay_Island_Tavern_Interior": "Bay_Island_Tavern",
+  "Bay_Island_Tavern_Top": "Bay_Island_Tavern",
+  "Bay_Island_Tavern_sub": "Bay_Island_Tavern",
+  "Bay_Island_Test": "Bay_Island_Test",
+  "Bay_Island_Test_Left": "Bay_Island_Test",
+  "Bay_Island_Test_Mid": "Bay_Island_Test",
+  "Bay_Island_Test_Right": "Bay_Island_Test",
+  "Bay_Island_Test_sub": "Bay_Island_Test",
+  "Bay_Island_Top": "Bay_Island",
+  "Bay_Island_Twins": "Bay_Island_Twins",
+  "Bay_Island_Twins_Left": "Bay_Island_Twins",
+  "Bay_Island_Twins_Right": "Bay_Island_Twins",
+  "Bay_Island_Twins_sub": "Bay_Island_Twins",
+  "Bay_Island_sub": "Bay_Island",
+  "Bay_Mansion": "Bay_Mansion",
+  "Bay_Mansion_Basement": "Bay_Mansion",
+  "Bay_Mansion_Bot_Right": "Bay_Mansion",
+  "Bay_Mansion_Interior": "Bay_Mansion",
+  "Bay_Mansion_Interior_bot": "Bay_Mansion",
+  "Bay_Mansion_Interior_top": "Bay_Mansion",
+  "Bay_Mansion_Left": "Bay_Mansion",
+  "Bay_Mansion_Top_Left_Room": "Bay_Mansion",
+  "Bay_Mansion_Top_Right": "Bay_Mansion",
+  "Bay_Mansion_Top_Right_Room": "Bay_Mansion",
+  "Bay_Mansion_sub": "Bay_Mansion",
+  "Bay_Mansion_top_exit": "Bay_Mansion",
+  "Bay_Ship_01": "Galleon",
+  "Bay_Ship_02": "Galleon",
+  "Bay_Ship_03": "Galleon",
+  "Bay_Ship_04": "Galleon",
+  "Bay_Ship_05": "Galleon",
+  "Bay_Ship_06": "Galleon",
+  "Bay_Ship_07": "Galleon",
+  "Bay_Ship_08": "Galleon",
+  "Bay_Ship_09": "Galleon"
+ },
+ "remove_label_texts": [
+  "加莫加",
+  "劫掠者堡垒",
+  "无畏号",
+  "溺亡海渊"
+ ],
+ "labels": [
+  {
+   "text": "悲恸之海",
+   "x": -347.308,
+   "y": 82.09,
+   "sub": false
+  },
+  {
+   "text": "劫掠者堡垒",
+   "x": -353.637,
+   "y": 79.372,
+   "sub": false
+  },
+  {
+   "text": "溺亡海渊",
+   "x": -354.027,
+   "y": 69.559,
+   "sub": false
+  },
+  {
+   "text": "盐沫庄园",
+   "x": -356.043,
+   "y": 59.825,
+   "sub": false
+  },
+  {
+   "text": "尖滩礁",
+   "x": -354.496,
+   "y": 52.965,
+   "sub": false
+  },
+  {
+   "text": "加莫加",
+   "x": -337.293,
+   "y": 79.372,
+   "sub": false
+  },
+  {
+   "text": "蛤咬湾",
+   "x": -337.73,
+   "y": 68.95,
+   "sub": false
+  },
+  {
+   "text": "咸壳酒馆",
+   "x": -337.324,
+   "y": 62.075,
+   "sub": false
+  },
+  {
+   "text": "双子岛",
+   "x": -337.199,
+   "y": 56.575,
+   "sub": false
+  },
+  {
+   "text": "无畏号",
+   "x": -338.246,
+   "y": 51.169,
+   "sub": false
+  },
+  {
+   "text": "大石柱群",
+   "x": -339.855,
+   "y": 45.653,
+   "sub": false
+  },
+  {
+   "text": "悲恸之海 · 海面",
+   "x": -347.308,
+   "y": 39.903,
+   "sub": true
+  }
+ ],
+ "sea_item_positions": {
+  "bay_raft:RestBench_Boat": [
+   -352.465,
+   37.872
+  ],
+  "bay_raft:fish:0": [
+   -349.027,
+   37.872
+  ],
+  "bay_open_sea:fish:0": [
+   -345.59,
+   37.872
+  ],
+  "bay_treasure_island:fish:0": [
+   -342.152,
+   37.872
+  ]
+ },
+ "drop_rooms": [
+  "Bay_Raft"
+ ]
+}

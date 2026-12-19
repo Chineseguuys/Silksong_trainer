@@ -57,9 +57,15 @@ flowchart LR
 ## 全地图数据与版权
 
 - 地图页的静态资源从 `silksong_maps` 导入到 `gui/assets/map/`：
-  - `items.json`：750 个点位、24 个分类、49 个区域标签、66 个房间
-  - `map.webp`：4380×3015 地图原画
+  - `items.json`：750 个点位、24 个分类、57 个区域标签、65 个房间
+  - `map.webp`：5632×3015 地图原画；右侧把《悲恸之海》DLC 的 10 张岛屿地图拆成独立分面排列
   - `icons/`：201 个点位图标
+- DLC 地图重叠修复：游戏地图场景里 10 个 `GameMapIsolatedSceneGroup`（加莫加、劫掠者堡垒、
+  溺亡海渊、无畏号以及地下海的 6 个小岛）共用同一组场景坐标，只在玩家所在岛屿时单独显示；
+  上游静态原画把它们按原始坐标叠在了一起。`tools/rebuild_map_from_game.py` 从本机游戏
+  `maps_assets_all.bundle` 按游戏内“已绘制地图”的完整图重新合成 `map.webp`，把这些岛屿
+  排到主地图右侧的「悲恸之海」分面区，并生成 `tools/dlc_map_layout.json` 同步移动点位、
+  标签与估算房间框。
 - 点位数据与中文文案整理自开源项目
   [mrtinotano/SilksongCompletionMap](https://github.com/mrtinotano/SilksongCompletionMap)（MIT）。
   地图原画、图标及游戏名称版权归 Team Cherry 所有，本项目为非官方同人作品。
@@ -79,7 +85,16 @@ flowchart LR
   ```
 
   导入脚本会从 `silksong_maps` 的原始 `items.json`（`scripts/.cache` 或
-  `web/data/items.json`）保留 `pd` / `nk` / 英文名映射元数据。
+  `web/data/items.json`）保留 `pd` / `nk` / 英文名映射元数据，并在
+  `tools/dlc_map_layout.json` 存在时按 DLC 分面布局平移 DLC 点位、标签与房间框，
+  同时保留已重建的 `gui/assets/map/map.webp`（不再复制上游重叠版原画）。
+
+  如需在游戏更新或重新导入后重建分离后的地图原画（需要本机 Linux 版游戏，以及
+  `UnityPy`、`TypeTreeGeneratorAPI`、`Pillow`）：
+
+  ```bash
+  python3 tools/rebuild_map_from_game.py
+  ```
 
 - 地图页在游戏未运行时仍可离线查看；自动状态读取失败时会退回手动标记。
 
@@ -465,6 +480,8 @@ gui/                       Flutter Linux 桌面端
     map_store.dart         已收集标记本地持久化
   assets/map/              地图资源（items.json / map.webp / icons）
 tools/import_silksong_maps.py  从 silksong_maps 导入地图数据与资源
+tools/rebuild_map_from_game.py 从本机游戏重绘地图原画并分离 DLC 岛屿分面
+tools/dlc_map_layout.json       DLC 岛屿分面布局与坐标平移（由上面的脚本生成）
 scripts/                   安装、构建、运行、卸载脚本
 docs/research.md           机制研究与现有修改器分析
 docs/TODO.md               未实现功能与待验证项
@@ -499,7 +516,8 @@ docs/TODO.md               未实现功能与待验证项
 - 收集品清单可能包含后期内容与名称剧透，可用「未收集 / 已收集」筛选。
 - 全地图页只对可精确映射的约 124 个点位自动读取游戏状态；聚合类收集品仍使用本地手动标记，
   未实现部分见 [docs/TODO.md](docs/TODO.md)。地图点位是静态数据快照，游戏更新后需要重新运行
-  `tools/import_silksong_maps.py` 导入。
+  `tools/import_silksong_maps.py` 导入；要同步新的地图原画，再运行
+  `tools/rebuild_map_from_game.py` 重建 DLC 岛屿分面。
 - 「饰品」与「收集品」页不再后台轮询：进入页面或点击右上角刷新时才读取。
   菜单与场景加载期间，插件会直接拒绝主线程命令并取消已超时的请求，避免加载完成后
   一次性执行积压任务造成卡顿。

@@ -2,10 +2,16 @@
 """Import silksong_maps static assets into the Flutter app.
 
 Usage:
-    python3 tools/import_silksong_maps.py /path/to/silksong_maps
+    python3 tools/import_silksong_maps.py /path/to/silksong_maps [dest]
 
-Copies map.webp and icons, and converts data/items.js (window.SILKSONG_DATA)
-into a plain JSON file under gui/assets/map/.
+Converts data/items.js (window.SILKSONG_DATA) into a plain JSON file under
+gui/assets/map/, copies icons and (when the Sea of Sorrow layout from
+tools/rebuild_map_from_game.py is present) moves the DLC island maps into
+their own non-overlapping panels using tools/dlc_map_layout.json.
+
+When tools/dlc_map_layout.json exists the script keeps the already rebuilt
+map.webp (5632x3015, island panels separated) instead of copying the
+upstream map.webp, which has all DLC island maps stacked in one spot.
 """
 from __future__ import annotations
 
@@ -17,6 +23,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DEST = ROOT / "gui" / "assets" / "map"
+DEFAULT_LAYOUT = ROOT / "tools" / "dlc_map_layout.json"
+
+# Raw upstream area keys that belong to the Sea of Sorrow island maps.
+DLC_ISLAND_AREAS = {"Undersea", "BlueIsland", "Bay_Fort", "Galleon", "Kelp_Forest"}
 
 
 def rewrite_icon_paths(value):
@@ -49,6 +59,61 @@ def load_raw_items(src: Path) -> dict:
             except Exception as exc:
                 print(f"Warning: could not parse {path}: {exc}", file=sys.stderr)
     return {}
+
+
+def apply_dlc_layout(payload: dict, raw_by_id: dict, layout: dict) -> int:
+    """Move item markers, labels and estimated room boxes with the DLC island panels."""
+    groups = layout["groups"]
+    room_groups = layout["room_groups"]
+    sea_positions = layout["sea_item_positions"]
+    drop_rooms = set(layout.get("drop_rooms", []))
+    shifted = 0
+    unshifted = []
+
+    for item in payload.get("items", []):
+        item_id = str(item.get("id"))
+        if item_id in sea_positions:
+            item["x"], item["y"] = sea_positions[item_id]
+            continue
+        raw = raw_by_id.get(item_id)
+        room = raw.get("room") if raw else None
+        group = room_groups.get(room)
+        if group:
+            dx, dy = groups[group]["shift"]
+            item["x"] = round(item["x"] + dx, 3)
+            item["y"] = round(item["y"] + dy, 3)
+            shifted += 1
+        elif raw and raw.get("area") in DLC_ISLAND_AREAS:
+            unshifted.append((item_id, room, raw.get("area")))
+
+    if unshifted:
+        print(
+            f"Warning: {len(unshifted)} DLC item(s) not assigned to an island panel: "
+            f"{unshifted[:5]}",
+            file=sys.stderr,
+        )
+
+    # Replace misplaced DLC labels with one title per panel + section header.
+    removed = set(layout.get("remove_label_texts", []))
+    labels = [lab for lab in payload.get("labels", []) if lab.get("text") not in removed]
+    labels.extend(layout.get("labels", []))
+    payload["labels"] = labels
+
+    # Move estimated room boxes that belong to an island panel; drop the shared raft box.
+    rooms = []
+    for room in payload.get("rooms", []):
+        rid = room.get("id")
+        if rid in drop_rooms:
+            continue
+        group = room_groups.get(rid)
+        if group:
+            dx, dy = groups[group]["shift"]
+            b = room["b"]
+            room["b"] = [round(b[0] + dx, 3), round(b[1] + dy, 3), b[2], b[3]]
+        rooms.append(room)
+    payload["rooms"] = rooms
+    payload["bounds"] = layout["bounds"]
+    return shifted
 
 
 def main() -> int:
@@ -93,11 +158,27 @@ def main() -> int:
         if item.get("pd"):
             with_pd += 1
 
+    layout = None
+    if DEFAULT_LAYOUT.exists():
+        layout = json.loads(DEFAULT_LAYOUT.read_text(encoding="utf-8"))
+        shifted = apply_dlc_layout(payload, raw_by_id, layout)
+        print(
+            f"Applied DLC island layout: {len(layout['groups'])} panels, "
+            f"{shifted} item markers moved"
+        )
+    else:
+        print(
+            "Note: tools/dlc_map_layout.json not found; DLC island maps stay overlapped. "
+            "Run tools/rebuild_map_from_game.py once to separate them.",
+            file=sys.stderr,
+        )
+
     payload["_meta"] = {
         "source": "mrtinotano/SilksongCompletionMap (MIT)",
         "importedFrom": "silksong_maps",
         "note": "Map art, icons and game names belong to Team Cherry.",
         "mappingMetadata": bool(raw_by_id),
+        "dlcIslandPanels": bool(layout),
     }
 
     dest.mkdir(parents=True, exist_ok=True)
@@ -107,7 +188,16 @@ def main() -> int:
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
-    shutil.copy2(map_img, dest / "map.webp")
+    rebuilt_map = dest / "map.webp"
+    if layout is not None:
+        if not rebuilt_map.exists():
+            print(
+                f"Warning: {rebuilt_map} is missing; run "
+                "tools/rebuild_map_from_game.py to generate the separated map image.",
+                file=sys.stderr,
+            )
+    else:
+        shutil.copy2(map_img, dest / "map.webp")
 
     copied = 0
     for icon in icons_dir.glob("*.png"):
