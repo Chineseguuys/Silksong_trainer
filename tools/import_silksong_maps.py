@@ -12,6 +12,10 @@ their own non-overlapping panels using tools/dlc_map_layout.json.
 When tools/dlc_map_layout.json exists the script keeps the already rebuilt
 map.webp (5632x3015, island panels separated) instead of copying the
 upstream map.webp, which has all DLC island maps stacked in one spot.
+
+When tools/bellway_stations.json exists the upstream 'bellway' markers
+(which were placed on BellBench pay-to-unlock props) are replaced with the
+12 real Bellway fast-travel stations.
 """
 from __future__ import annotations
 
@@ -24,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DEST = ROOT / "gui" / "assets" / "map"
 DEFAULT_LAYOUT = ROOT / "tools" / "dlc_map_layout.json"
+DEFAULT_BELLWAY = ROOT / "tools" / "bellway_stations.json"
 
 # Raw upstream area keys that belong to the Sea of Sorrow island maps.
 DLC_ISLAND_AREAS = {"Undersea", "BlueIsland", "Bay_Fort", "Galleon", "Kelp_Forest"}
@@ -116,6 +121,66 @@ def apply_dlc_layout(payload: dict, raw_by_id: dict, layout: dict) -> int:
     return shifted
 
 
+def apply_bellway_stations(payload: dict) -> int:
+    """Replace upstream BellBench-based 'bellway' markers with real station positions."""
+    if not DEFAULT_BELLWAY.exists():
+        return 0
+    data = json.loads(DEFAULT_BELLWAY.read_text(encoding="utf-8"))
+    stations = data.get("stations", [])
+    if not stations:
+        return 0
+
+    items = payload.get("items", [])
+    old = [it for it in items if it.get("cat") == "bellway"]
+    if not old:
+        return 0
+
+    name = next((it.get("name") for it in old if it.get("name")), None)
+    cat_name = next((it.get("catName") for it in old if it.get("catName")), None) or name or "钟道"
+    icon = next((it.get("icon") for it in old if it.get("icon")), None)
+    if not name:
+        name = cat_name
+    if not icon:
+        icon = next(
+            (
+                c.get("icon")
+                for c in payload.get("categories", [])
+                if c.get("id") == "bellway" and c.get("icon")
+            ),
+            "assets/map/icons/pin_bench_bell.png",
+        )
+
+    tip = data.get("station_tip")
+    kept = [it for it in items if it.get("cat") != "bellway"]
+    for st in stations:
+        kept.append({
+            "id": str(st["id"]),
+            "cat": "bellway",
+            "catName": cat_name,
+            "name": name,
+            "area": str(st["area"]),
+            "x": st["x"],
+            "y": st["y"],
+            "icon": icon,
+            "tips": [tip] if tip else [],
+            "fish": [],
+            "pd": None,
+            "nk": None,
+            "en": None,
+            "key": None,
+        })
+
+    payload["items"] = kept
+    for cat in payload.get("categories", []):
+        if cat.get("id") == "bellway":
+            cat["count"] = len(stations)
+    print(
+        f"Replaced {len(old)} BellBench 'bellway' markers with "
+        f"{len(stations)} Bellway station markers"
+    )
+    return len(stations)
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
@@ -155,6 +220,7 @@ def main() -> int:
         item["pd"] = raw.get("pd") if raw else None
         item["nk"] = raw.get("nk") if raw else None
         item["en"] = raw.get("name") if raw else None
+        item["key"] = raw.get("key") if raw else None
         if item.get("pd"):
             with_pd += 1
 
@@ -173,12 +239,15 @@ def main() -> int:
             file=sys.stderr,
         )
 
+    bellway_count = apply_bellway_stations(payload)
+
     payload["_meta"] = {
         "source": "mrtinotano/SilksongCompletionMap (MIT)",
         "importedFrom": "silksong_maps",
         "note": "Map art, icons and game names belong to Team Cherry.",
         "mappingMetadata": bool(raw_by_id),
         "dlcIslandPanels": bool(layout),
+        "bellwayStations": bool(bellway_count),
     }
 
     dest.mkdir(parents=True, exist_ok=True)

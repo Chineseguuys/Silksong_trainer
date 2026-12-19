@@ -50,6 +50,10 @@ class TrainerApi {
   Future<Map<String, dynamic>> pd(List<String> fields) =>
       _request('/api/pd', {'fields': fields.join(',')});
 
+  /// Queries per-scene persistent bools; entries are "SceneName|PersistentID".
+  Future<Map<String, dynamic>> persistentBools(List<String> keys) =>
+      _request('/api/persistent', {'keys': keys.join(',')});
+
   Future<Map<String, dynamic>> crests() => _request('/api/crests');
 
   Future<Map<String, dynamic>> _request(

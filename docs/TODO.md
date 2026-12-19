@@ -2,20 +2,26 @@
 
 ## 收集品自动未收集判断（暂缓）
 
-地图页目前只对**能精确逐点判断**的收集品读取游戏状态（约 124 / 194 个核心点位）。
+地图页目前只对**能精确逐点判断**的收集品读取游戏状态（约 138 / 194 个核心点位）。
 以下内容暂未实现，后续再考虑。
 
-### 1. 只能按类别统计、无法逐点判断的核心收集品（70 个点位）
+### 1. 只能按类别统计、无法逐点判断的核心收集品（56 个点位）
 
 游戏存档只记录总数/等级，不记录地图上的具体位置；中间状态下无法知道哪些点位未收集。
 
 | 分类 | 点位数 | 游戏侧可用数据 | 备注 |
 | --- | ---: | --- | --- |
-| 面具碎片 `mask` | 14 | `heartPieces`、`maxHealthBase` | 只有总进度；地图点位数与游戏总升级数可能不完全一致 |
 | 丝轴碎片 `spool` | 13 | `silkMax`、`silkSpoolParts` | 只有总进度 |
 | 忆境纪念盒 `locket` | 18 | `CollectableItem`：`Crest Socket Unlocker` 数量 | 18 个点位共用同一物品，只能看总数 |
 | 工艺金属 `craftmetal` | 6 | `CollectableItem`：`Tool Metal` 数量 | 6 个点位共用同一物品，只能看总数 |
 | 遗物 `relic` 非精确点位 | 19 | `/api/collectibles` 中 7 种遗物的数量 | 见下方说明 |
+
+已实现精确判断的面具碎片（14 个点位）：
+
+- 每个 `Heart Piece` 拾取物都带 `PersistentBoolItem`，收集后会把 FSM 变量 `Activated` 写入场景持久化数据
+  `SceneData.PersistentBools`，键为 `(场景名, 对象名)`（如 `Peak_04c` / `Heart Piece`）。
+- 插件通过 `/api/persistent` 读取这些布尔值，地图页按上游 `key` 字段逐点判断；
+  `heartPieces` / `maxHealthBase` 仍只表示总进度（已收集碎片数 = `(maxHealthBase - 5) * 4 + heartPieces`）。
 
 已实现精确判断的遗物点位（3 个）：
 

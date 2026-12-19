@@ -1,0 +1,223 @@
+{
+ "version": 1,
+ "note": "Actual Bellway fast-travel stations. Upstream silksong_maps tagged BellBench components (100-rosary unlockable benches) as \"bellway\", which misplaced the markers and missed the Citadel station (Bellway_City). Each entry below is a FastTravelLocations destination from FastTravelScenes.cs; x/y map coordinates are derived from the Bellway Toll Machine (or the pre-unlocked Travel Interaction for Bonetown/Bone) scene position scaled into the matching GameMapScene room bbox (same mapping as upstream items).",
+ "station_tip": "钟道快速旅行站点。与钟道收费机 / 钟道兽交互可前往已解锁的钟道。",
+ "stations": [
+  {
+   "id": "bellway_station:Bellway_01",
+   "destination": "Bonetown",
+   "scene": "Bellway_01",
+   "room": "Bellway_01",
+   "area": "骸底镇",
+   "x": -405.409,
+   "y": 55.227,
+   "anchor": "door_fastTravelExit / Travel Interaction (Bellway_01_boss additive)",
+   "tilemap": [
+    100,
+    45
+   ],
+   "scene_pos": [
+    71.81,
+    8.74
+   ]
+  },
+  {
+   "id": "bellway_station:Bellway_02",
+   "destination": "Docks",
+   "scene": "Bellway_02",
+   "room": "Bellway_02",
+   "area": "深坞",
+   "x": -391.649,
+   "y": 54.721,
+   "anchor": "Bellway Toll Machine",
+   "tilemap": [
+    120,
+    50
+   ],
+   "scene_pos": [
+    83.71,
+    16.15
+   ]
+  },
+  {
+   "id": "bellway_station:Bellway_03",
+   "destination": "BoneforestEast",
+   "scene": "Bellway_03",
+   "room": "Bellway_03",
+   "area": "远野",
+   "x": -379.984,
+   "y": 55.492,
+   "anchor": "Bellway Toll Machine",
+   "tilemap": [
+    150,
+    60
+   ],
+   "scene_pos": [
+    69.34,
+    8.15
+   ]
+  },
+  {
+   "id": "bellway_station:Bellway_04",
+   "destination": "Greymoor",
+   "scene": "Bellway_04",
+   "room": "Bellway_04",
+   "area": "灰沼",
+   "x": -387.452,
+   "y": 60.884,
+   "anchor": "Bellway Toll Machine",
+   "tilemap": [
+    95,
+    30
+   ],
+   "scene_pos": [
+    69.46,
+    8.13
+   ]
+  },
+  {
+   "id": "bellway_station:Belltown_basement",
+   "destination": "Belltown",
+   "scene": "Belltown_basement",
+   "room": "Belltown_basement",
+   "area": "钟心镇",
+   "x": -395.348,
+   "y": 60.598,
+   "anchor": "Bellway Toll Machine",
+   "tilemap": [
+    95,
+    135
+   ],
+   "scene_pos": [
+    28.28,
+    95.24
+   ]
+  },
+  {
+   "id": "bellway_station:Bellway_08",
+   "destination": "CoralTower",
+   "scene": "Bellway_08",
+   "room": "Bellway_08",
+   "area": "风蚀长阶",
+   "x": -408.752,
+   "y": 66.176,
+   "anchor": "Bellway Toll Machine",
+   "tilemap": [
+    150,
+    33
+   ],
+   "scene_pos": [
+    94.32,
+    12.23
+   ]
+  },
+  {
+   "id": "bellway_station:Bellway_City",
+   "destination": "City",
+   "scene": "Bellway_City",
+   "room": "Bellway_City",
+   "area": "圣咏殿",
+   "x": -387.633,
+   "y": 70.764,
+   "anchor": "midpoint of Bellway Toll Machine (39.87,10.18) and (59.64,10.18)",
+   "tilemap": [
+    112,
+    36
+   ],
+   "scene_pos": [
+    49.755,
+    10.18
+   ]
+  },
+  {
+   "id": "bellway_station:Slab_06",
+   "destination": "Peak",
+   "scene": "Slab_06",
+   "room": "Slab_06",
+   "area": "罪石牢狱",
+   "x": -404.91,
+   "y": 71.514,
+   "anchor": "Bellway Toll Machine",
+   "tilemap": [
+    101,
+    35
+   ],
+   "scene_pos": [
+    44.53,
+    5.35
+   ]
+  },
+  {
+   "id": "bellway_station:Shellwood_19",
+   "destination": "Shellwood",
+   "scene": "Shellwood_19",
+   "room": "Shellwood_19",
+   "area": "壳木林",
+   "x": -403.812,
+   "y": 62.128,
+   "anchor": "Bellway Toll Machine",
+   "tilemap": [
+    127,
+    19
+   ],
+   "scene_pos": [
+    57.94,
+    5.14
+   ]
+  },
+  {
+   "id": "bellway_station:Bone_05",
+   "destination": "Bone",
+   "scene": "Bone_05",
+   "room": "Bone_05",
+   "area": "髓骨洞窟",
+   "x": -402.997,
+   "y": 57.533,
+   "anchor": "Travel Interaction (Bone_05_bellway additive)",
+   "tilemap": [
+    201,
+    22
+   ],
+   "scene_pos": [
+    105.98,
+    5.53
+   ]
+  },
+  {
+   "id": "bellway_station:Bellway_Shadow",
+   "destination": "Shadow",
+   "scene": "Bellway_Shadow",
+   "room": "Bellway_Shadow",
+   "area": "腐汁泽",
+   "x": -380.903,
+   "y": 66.642,
+   "anchor": "Bellway Toll Machine",
+   "tilemap": [
+    75,
+    41
+   ],
+   "scene_pos": [
+    51.49,
+    21.13
+   ]
+  },
+  {
+   "id": "bellway_station:Bellway_Aqueduct",
+   "destination": "Aqueduct",
+   "scene": "Bellway_Aqueduct",
+   "room": "Bellway_Aqueduct",
+   "area": "腐殖渠",
+   "x": -377.648,
+   "y": 75.629,
+   "anchor": "Bellway Toll Machine",
+   "tilemap": [
+    96,
+    78
+   ],
+   "scene_pos": [
+    51.49,
+    21.13
+   ]
+  }
+ ]
+}

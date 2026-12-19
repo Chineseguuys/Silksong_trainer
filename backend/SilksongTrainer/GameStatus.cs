@@ -7,8 +7,9 @@ using System.Text;
 namespace SilksongTrainer;
 
 /// <summary>
-/// Read-only PlayerData field access and crest unlock state, used by the map
-/// page to mark collectables that have exact per-location game state.
+/// Read-only PlayerData field access, per-scene persistent bools and crest
+/// unlock state, used by the map page to mark collectables that have exact
+/// per-location game state.
 /// </summary>
 public static class GameStatus
 {
@@ -65,6 +66,112 @@ public static class GameStatus
                 sb.Append(Snapshot.Quote(name)).Append(':');
                 AppendValue(sb, value);
             }
+        }
+
+        sb.Append("}}");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Read saved per-scene persistent bools (SceneData.PersistentBools) for
+    /// keys passed as "SceneName|PersistentID" pairs. Each PersistentBoolItem
+    /// stores its collected/activated state under (scene, object name); heart
+    /// piece pickups use this for their exact per-location state.
+    /// Returns { values: { scene: { id: bool } } }; requested keys missing
+    /// from the save data default to false.
+    /// </summary>
+    public static string BuildPersistentBoolsJson(string keysCsv)
+    {
+        var sb = new StringBuilder(512);
+        sb.Append("{\"ok\":true");
+
+        if (!PlayerData.HasInstance || PlayerData.instance == null)
+        {
+            sb.Append(",\"inGame\":false,\"values\":{}}");
+            return sb.ToString();
+        }
+
+        var requested = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        if (!string.IsNullOrEmpty(keysCsv))
+        {
+            foreach (string raw in keysCsv.Split(','))
+            {
+                string entry = raw.Trim();
+                int sep = entry.IndexOf('|');
+                if (sep <= 0 || sep >= entry.Length - 1)
+                {
+                    continue;
+                }
+
+                string scene = entry.Substring(0, sep).Trim();
+                string id = entry.Substring(sep + 1).Trim();
+                if (scene.Length == 0 || id.Length == 0 || scene.Length > 128 || id.Length > 128)
+                {
+                    continue;
+                }
+
+                if (!requested.TryGetValue(scene, out List<string> ids))
+                {
+                    ids = new List<string>();
+                    requested[scene] = ids;
+                }
+
+                if (!ids.Contains(id))
+                {
+                    ids.Add(id);
+                }
+            }
+        }
+
+        SceneData sceneData = null;
+        try
+        {
+            sceneData = SceneData.instance;
+        }
+        catch
+        {
+            // keep null and report every requested key as false
+        }
+
+        sb.Append(",\"inGame\":true,\"values\":{");
+        bool firstScene = true;
+        foreach (KeyValuePair<string, List<string>> pair in requested)
+        {
+            if (!firstScene)
+            {
+                sb.Append(',');
+            }
+
+            firstScene = false;
+            sb.Append(Snapshot.Quote(pair.Key)).Append(":{");
+            bool firstId = true;
+            foreach (string id in pair.Value)
+            {
+                bool value = false;
+                try
+                {
+                    if (sceneData != null &&
+                        sceneData.PersistentBools.TryGetValue(pair.Key, id, out PersistentItemData<bool> itemData) &&
+                        itemData != null)
+                    {
+                        value = itemData.Value;
+                    }
+                }
+                catch
+                {
+                    // leave false
+                }
+
+                if (!firstId)
+                {
+                    sb.Append(',');
+                }
+
+                firstId = false;
+                sb.Append(Snapshot.Quote(id)).Append(':').Append(value ? "true" : "false");
+            }
+
+            sb.Append('}');
         }
 
         sb.Append("}}");

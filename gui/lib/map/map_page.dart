@@ -160,11 +160,20 @@ class _MapPageState extends State<MapPage> {
         'HasSlabKeyC',
       }.toList();
 
+      final persistentKeys = <String>{
+        for (final item in mapData.items)
+          if (item.cat == 'mask' &&
+              item.saveKey != null &&
+              item.saveKey!.length >= 2)
+            '${item.saveKey![0]}|${item.saveKey![1]}',
+      }.toList();
+
       final results = await Future.wait([
         widget.api.pd(pdFields),
         widget.api.tools(),
         widget.api.collectibles(),
         widget.api.crests(),
+        widget.api.persistentBools(persistentKeys),
       ]);
 
       final status = MapGameStatus.fromApi(
@@ -172,6 +181,7 @@ class _MapPageState extends State<MapPage> {
         toolsResponse: results[1],
         collectiblesResponse: results[2],
         crestsResponse: results[3],
+        persistentResponse: results[4],
       );
 
       final resolved = <String, bool>{};

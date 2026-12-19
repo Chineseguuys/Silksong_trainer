@@ -133,6 +133,11 @@ class MapData {
       final area = (it['area'] ?? '').toString();
       final catName = (it['catName'] ?? '').toString();
       final fishNames = fish.map((f) => f.name).join(' ');
+      final rawKey = it['key'];
+      List<String>? saveKey;
+      if (rawKey is List && rawKey.length >= 2) {
+        saveKey = [for (final part in rawKey) part.toString()];
+      }
       items.add(MapItem(
         id: it['id'].toString(),
         cat: (it['cat'] ?? '').toString(),
@@ -149,6 +154,7 @@ class MapData {
         pd: it['pd'] as String?,
         nk: it['nk'] as String?,
         en: it['en'] as String?,
+        saveKey: saveKey,
       ));
     }
 
@@ -202,6 +208,7 @@ class MapItem {
     this.pd,
     this.nk,
     this.en,
+    this.saveKey,
   });
 
   final String id;
@@ -225,6 +232,10 @@ class MapItem {
 
   /// Upstream English/internal item name (used to match ToolItem/CollectableItem).
   final String? en;
+
+  /// Scene persistent-bool key `[sceneName, objectName]` (the pickup's
+  /// PersistentBoolItem stores it in SceneData.PersistentBools), if any.
+  final List<String>? saveKey;
 }
 
 class MapFish {

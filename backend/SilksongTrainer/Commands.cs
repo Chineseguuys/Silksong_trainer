@@ -36,6 +36,8 @@ public static class Commands
                 return RunMain(Collectibles.BuildSceneCollectiblesJson);
             case "/api/pd":
                 return GetPdFields(query);
+            case "/api/persistent":
+                return GetPersistentBools(query);
             case "/api/crests":
                 return RunMain(GameStatus.BuildCrestsJson);
             default:
@@ -68,6 +70,12 @@ public static class Commands
     {
         query.TryGetValue("fields", out string fields);
         return RunMain(() => GameStatus.BuildPdJson(fields ?? string.Empty));
+    }
+
+    private static string GetPersistentBools(Dictionary<string, string> query)
+    {
+        query.TryGetValue("keys", out string keys);
+        return RunMain(() => GameStatus.BuildPersistentBoolsJson(keys ?? string.Empty));
     }
 
     private static string SetFleaPins(Dictionary<string, string> query)

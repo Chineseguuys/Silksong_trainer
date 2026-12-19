@@ -20,8 +20,8 @@ class CrestStatus {
 
 /// Resolves exact per-location collected status for map items from the game.
 /// Only items with a reliable one-to-one game state mapping return a value;
-/// aggregate categories (mask shards, spool parts, etc.) return null and stay
-/// on manual map progress.
+/// aggregate categories that are not mapped yet return null and stay on
+/// manual map progress.
 class MapGameStatus {
   MapGameStatus({
     required this.inGame,
@@ -29,6 +29,7 @@ class MapGameStatus {
     required this.tools,
     required this.collectibles,
     required this.crests,
+    required this.persistentBools,
   });
 
   final bool inGame;
@@ -36,6 +37,9 @@ class MapGameStatus {
   final Map<String, bool> tools;
   final Map<String, bool> collectibles;
   final List<CrestStatus> crests;
+
+  /// Saved per-scene persistent bools: sceneName -> objectName -> value.
+  final Map<String, Map<String, bool>> persistentBools;
 
   static const Map<String, String> _toolAliases = {
     'cogfly': 'cogwork flier',
@@ -75,6 +79,7 @@ class MapGameStatus {
     required Map<String, dynamic> toolsResponse,
     required Map<String, dynamic> collectiblesResponse,
     required Map<String, dynamic> crestsResponse,
+    required Map<String, dynamic> persistentResponse,
   }) {
     final inGame = pdResponse['inGame'] == true;
     final pdValues = <String, bool>{};
@@ -130,12 +135,28 @@ class MapGameStatus {
       }
     }
 
+    final persistentBools = <String, Map<String, bool>>{};
+    final rawPersistent = persistentResponse['values'];
+    if (rawPersistent is Map) {
+      rawPersistent.forEach((scene, ids) {
+        if (ids is! Map) return;
+        final perScene = <String, bool>{};
+        ids.forEach((id, value) {
+          if (value is bool) {
+            perScene[id.toString()] = value;
+          }
+        });
+        persistentBools[scene.toString()] = perScene;
+      });
+    }
+
     return MapGameStatus(
       inGame: inGame,
       pdValues: pdValues,
       tools: tools,
       collectibles: collectibles,
       crests: crests,
+      persistentBools: persistentBools,
     );
   }
 
@@ -145,6 +166,19 @@ class MapGameStatus {
     final pd = item.pd;
     if (pd != null && pdValues.containsKey(pd)) {
       return pdValues[pd];
+    }
+
+    // 1b. Mask shards: each "Heart Piece" pickup has a PersistentBoolItem whose
+    //     "Activated" bool is saved in SceneData.PersistentBools under
+    //     (scene, object name), e.g. Peak_04c / "Heart Piece". This gives the
+    //     exact per-location state instead of the aggregate heartPieces count.
+    if (item.cat == 'mask') {
+      final key = item.saveKey;
+      if (key != null && key.length >= 2) {
+        final value = persistentBools[key[0]]?[key[1]];
+        if (value != null) return value;
+      }
+      return null;
     }
 
     final enNorm = _norm(item.en);
