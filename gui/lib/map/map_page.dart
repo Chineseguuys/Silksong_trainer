@@ -160,9 +160,18 @@ class _MapPageState extends State<MapPage> {
         'HasSlabKeyC',
       }.toList();
 
+      const persistentCats = {
+        'mask',
+        'spool',
+        'locket',
+        'craftmetal',
+        'key',
+        'paleoil',
+        'memento',
+      };
       final persistentKeys = <String>{
         for (final item in mapData.items)
-          if (item.cat == 'mask' &&
+          if (persistentCats.contains(item.cat) &&
               item.saveKey != null &&
               item.saveKey!.length >= 2)
             '${item.saveKey![0]}|${item.saveKey![1]}',
@@ -174,6 +183,7 @@ class _MapPageState extends State<MapPage> {
         widget.api.collectibles(),
         widget.api.crests(),
         widget.api.persistentBools(persistentKeys),
+        widget.api.relics(),
       ]);
 
       final status = MapGameStatus.fromApi(
@@ -182,6 +192,7 @@ class _MapPageState extends State<MapPage> {
         collectiblesResponse: results[2],
         crestsResponse: results[3],
         persistentResponse: results[4],
+        relicsResponse: results[5],
       );
 
       final resolved = <String, bool>{};

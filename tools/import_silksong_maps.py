@@ -16,6 +16,9 @@ upstream map.webp, which has all DLC island maps stacked in one spot.
 When tools/bellway_stations.json exists the upstream 'bellway' markers
 (which were placed on BellBench pay-to-unlock props) are replaced with the
 12 real Bellway fast-travel stations.
+
+When tools/extra_map_items.json exists its items (three flea rescues missing
+from the upstream data) are appended to the payload.
 """
 from __future__ import annotations
 
@@ -29,6 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DEST = ROOT / "gui" / "assets" / "map"
 DEFAULT_LAYOUT = ROOT / "tools" / "dlc_map_layout.json"
 DEFAULT_BELLWAY = ROOT / "tools" / "bellway_stations.json"
+DEFAULT_EXTRA_ITEMS = ROOT / "tools" / "extra_map_items.json"
 
 # Raw upstream area keys that belong to the Sea of Sorrow island maps.
 DLC_ISLAND_AREAS = {"Undersea", "BlueIsland", "Bay_Fort", "Galleon", "Kelp_Forest"}
@@ -181,6 +185,44 @@ def apply_bellway_stations(payload: dict) -> int:
     return len(stations)
 
 
+def apply_extra_items(payload: dict) -> int:
+    """Append map items that upstream data omits (e.g. three flea rescues)."""
+    if not DEFAULT_EXTRA_ITEMS.exists():
+        return 0
+    data = json.loads(DEFAULT_EXTRA_ITEMS.read_text(encoding="utf-8"))
+    items = payload.get("items", [])
+    existing_ids = {str(it.get("id")) for it in items}
+    added = 0
+    counts = {}
+    for raw_item in data.get("items", []):
+        item_id = str(raw_item.get("id"))
+        if item_id in existing_ids:
+            continue
+        entry = {k: v for k, v in raw_item.items() if k != "note"}
+        # Ensure all fields expected by the Flutter MapItem model exist.
+        entry.setdefault("tips", [])
+        entry.setdefault("fish", [])
+        entry.setdefault("pd", None)
+        entry.setdefault("nk", None)
+        entry.setdefault("en", None)
+        entry.setdefault("key", None)
+        entry.pop("note", None)
+        items.append(entry)
+        existing_ids.add(item_id)
+        added += 1
+        cat = entry.get("cat")
+        if cat:
+            counts[cat] = counts.get(cat, 0) + 1
+    if added:
+        payload["items"] = items
+        for cat in payload.get("categories", []):
+            cid = cat.get("id")
+            if cid in counts:
+                cat["count"] = int(cat.get("count") or 0) + counts[cid]
+        print(f"Added {added} extra map item(s): {', '.join(sorted(counts))}")
+    return added
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
@@ -240,6 +282,7 @@ def main() -> int:
         )
 
     bellway_count = apply_bellway_stations(payload)
+    extra_count = apply_extra_items(payload)
 
     payload["_meta"] = {
         "source": "mrtinotano/SilksongCompletionMap (MIT)",
@@ -248,6 +291,7 @@ def main() -> int:
         "mappingMetadata": bool(raw_by_id),
         "dlcIslandPanels": bool(layout),
         "bellwayStations": bool(bellway_count),
+        "extraItems": bool(extra_count),
     }
 
     dest.mkdir(parents=True, exist_ok=True)

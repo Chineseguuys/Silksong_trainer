@@ -19,9 +19,8 @@ class CrestStatus {
 }
 
 /// Resolves exact per-location collected status for map items from the game.
-/// Only items with a reliable one-to-one game state mapping return a value;
-/// aggregate categories that are not mapped yet return null and stay on
-/// manual map progress.
+/// Core collectibles have a reliable game-state mapping; anything without one
+/// returns null and falls back to manual map progress.
 class MapGameStatus {
   MapGameStatus({
     required this.inGame,
@@ -30,6 +29,8 @@ class MapGameStatus {
     required this.collectibles,
     required this.crests,
     required this.persistentBools,
+    required this.relicStates,
+    required this.relicDataLoaded,
   });
 
   final bool inGame;
@@ -40,6 +41,13 @@ class MapGameStatus {
 
   /// Saved per-scene persistent bools: sceneName -> objectName -> value.
   final Map<String, Map<String, bool>> persistentBools;
+
+  /// Per-relic collected state keyed by punctuation-stripped asset name.
+  final Map<String, bool> relicStates;
+
+  /// Whether `/api/relics` returned valid in-game data. When true, a relic
+  /// missing from [relicStates] is simply not collected yet.
+  final bool relicDataLoaded;
 
   static const Map<String, String> _toolAliases = {
     'cogfly': 'cogwork flier',
@@ -72,7 +80,12 @@ class MapGameStatus {
     'Tools/CREST_WITCH_NAME': ['witch'],
   };
 
+  static final RegExp _nonAlnum = RegExp(r'[^a-z0-9]');
+
   static String _norm(String? value) => (value ?? '').trim().toLowerCase();
+
+  static String _normAsset(String? value) =>
+      _norm(value).replaceAll(_nonAlnum, '');
 
   static MapGameStatus fromApi({
     required Map<String, dynamic> pdResponse,
@@ -80,6 +93,7 @@ class MapGameStatus {
     required Map<String, dynamic> collectiblesResponse,
     required Map<String, dynamic> crestsResponse,
     required Map<String, dynamic> persistentResponse,
+    required Map<String, dynamic> relicsResponse,
   }) {
     final inGame = pdResponse['inGame'] == true;
     final pdValues = <String, bool>{};
@@ -112,7 +126,8 @@ class MapGameStatus {
         if (raw is Map) {
           final name = _norm(raw['name']?.toString());
           if (name.isNotEmpty) {
-            collectibles[name] = raw['collected'] == true;
+            collectibles[name] =
+                raw['collected'] == true || raw['deposited'] == true;
           }
         }
       }
@@ -150,6 +165,19 @@ class MapGameStatus {
       });
     }
 
+    final relicStates = <String, bool>{};
+    final rawRelics = relicsResponse['relics'];
+    if (rawRelics is List) {
+      for (final raw in rawRelics) {
+        if (raw is Map) {
+          final name = _normAsset(raw['name']?.toString());
+          if (name.isNotEmpty) {
+            relicStates[name] = raw['collected'] == true;
+          }
+        }
+      }
+    }
+
     return MapGameStatus(
       inGame: inGame,
       pdValues: pdValues,
@@ -157,72 +185,106 @@ class MapGameStatus {
       collectibles: collectibles,
       crests: crests,
       persistentBools: persistentBools,
+      relicStates: relicStates,
+      relicDataLoaded: relicsResponse['inGame'] == true,
     );
+  }
+
+  bool? _persistentFor(MapItem item) {
+    final key = item.saveKey;
+    if (key == null || key.length < 2) return null;
+    final scene = persistentBools[key[0]];
+    if (scene == null) return null;
+    return scene[key[1]];
+  }
+
+  bool? _collectibleFor(MapItem item, String enNorm) {
+    final name = _collectibleAliases[enNorm] ?? enNorm;
+    return collectibles[name];
   }
 
   bool? resolve(MapItem item) {
     // 1. Upstream PlayerData field mapping (fleas, abilities, maps, melodies,
-    //    silk hearts, some keys/relics/mementos).
+    //    silk hearts, pd-backed keys/mementos/relics).
     final pd = item.pd;
     if (pd != null && pdValues.containsKey(pd)) {
       return pdValues[pd];
     }
 
-    // 1b. Mask shards: each "Heart Piece" pickup has a PersistentBoolItem whose
-    //     "Activated" bool is saved in SceneData.PersistentBools under
-    //     (scene, object name), e.g. Peak_04c / "Heart Piece". This gives the
-    //     exact per-location state instead of the aggregate heartPieces count.
-    if (item.cat == 'mask') {
-      final key = item.saveKey;
-      if (key != null && key.length >= 2) {
-        final value = persistentBools[key[0]]?[key[1]];
-        if (value != null) return value;
-      }
-      return null;
-    }
-
     final enNorm = _norm(item.en);
 
-    // 2. Slab keys use PlayerData fields not present in upstream pd metadata.
-    final keyPd = _keyPdFields[enNorm];
-    if (keyPd != null && pdValues.containsKey(keyPd)) {
-      return pdValues[keyPd];
-    }
+    switch (item.cat) {
+      case 'mask':
+      case 'spool':
+      case 'locket':
+      case 'craftmetal':
+        // Each pickup has its own PersistentBoolItem saved in
+        // SceneData.PersistentBools under (scene, object name).
+        return _persistentFor(item);
 
-    // 3. Tools: English/internal name matches ToolItem.name (2 aliases).
-    if (item.cat == 'tool') {
-      final name = _toolAliases[enNorm] ?? enNorm;
-      if (tools.containsKey(name)) {
+      case 'paleoil':
+        // The pickup flag survives using the oil (inventory count drops to 0).
+        final pb = _persistentFor(item);
+        if (pb != null) return pb;
+        return _collectibleFor(item, enNorm);
+
+      case 'memento':
+        // Pickup flag, or inventory/deposited state (deposited mementos have 0
+        // in inventory but remain collected).
+        final pb = _persistentFor(item);
+        final col = _collectibleFor(item, enNorm);
+        if (pb == true) return true;
+        if (col != null) return col || (pb ?? false);
+        return pb;
+
+      case 'key':
+        // Per-pickup flag (survives consuming the key) combined with slab key
+        // PlayerData fields; Simple Key is shared by two map locations so the
+        // shared inventory count is not used when a per-pickup key exists.
+        final pb = _persistentFor(item);
+        final keyPd = _keyPdFields[enNorm];
+        final keyField = keyPd != null ? pdValues[keyPd] : null;
+        if (pb != null || keyField != null) {
+          return (pb == true) || (keyField == true);
+        }
+        return _collectibleFor(item, enNorm);
+
+      case 'relic':
+        final relicValue = relicStates[_normAsset(item.en)];
+        if (relicValue != null) return relicValue;
+        if (relicDataLoaded) return false;
+        final colName = _relicCollectibleByNk[item.nk];
+        if (colName != null && collectibles.containsKey(colName)) {
+          return collectibles[colName];
+        }
+        return null;
+
+      case 'tool':
+        final name = _toolAliases[enNorm] ?? enNorm;
         return tools[name];
-      }
-    }
 
-    // 4. Collectables with distinct internal names.
-    if (item.cat == 'memento' || item.cat == 'key' || item.cat == 'paleoil') {
-      final name = _collectibleAliases[enNorm] ?? enNorm;
-      if (collectibles.containsKey(name)) {
-        return collectibles[name];
-      }
-    }
+      case 'crest':
+        return _resolveCrest(item);
 
-    // 5. Relics with only one map location are exact; multi-location relic
-    //    types stay on manual progress (see docs/TODO.md).
-    if (item.cat == 'relic') {
-      final colName = _relicCollectibleByNk[item.nk];
-      if (colName != null && collectibles.containsKey(colName)) {
-        return collectibles[colName];
-      }
+      default:
+        return null;
     }
-
-    // 6. Crests: match localized type key against ToolCrest names.
-    if (item.cat == 'crest') {
-      return _resolveCrest(item);
-    }
-
-    return null;
   }
 
   bool? _resolveCrest(MapItem item) {
+    // The item icon filename is the ToolCrest asset name (e.g. Hunter_v3,
+    // Seafarer, Spell), matching how upstream checks `crest.IsUnlocked`.
+    final iconPath = item.icon;
+    if (iconPath != null && iconPath.isNotEmpty) {
+      var iconName = iconPath.split('/').last;
+      final dot = iconName.lastIndexOf('.');
+      if (dot > 0) iconName = iconName.substring(0, dot);
+      final want = _norm(iconName);
+      for (final crest in crests) {
+        if (_norm(crest.name) == want) return crest.unlocked;
+      }
+    }
+
     final nk = item.nk ?? '';
     final candidates = _crestCandidates[nk];
     if (candidates != null) {
@@ -234,9 +296,10 @@ class MapGameStatus {
           .toList();
 
       if (matches.isNotEmpty) {
+        // Prefer the base crest; otherwise treat any unlocked variant as owned.
+        final base = matches.where((c) => c.baseVersion).toList();
+        if (base.isNotEmpty) return base.first.unlocked;
         if (nk == 'Tools/CREST_HUNTER_NAME') {
-          // Hunter has multiple versions (base / v2 / v3). The map point is
-          // the upgraded weapon crest; prefer the highest version.
           for (final exact in const ['hunter_v3', 'hunter3', 'huntercrest3']) {
             for (final crest in matches) {
               if (_norm(crest.name) == exact) {
@@ -244,17 +307,10 @@ class MapGameStatus {
               }
             }
           }
-          final nonBase = matches.where((c) => !c.baseVersion).toList();
-          if (nonBase.isNotEmpty) {
-            // Prefer the crest whose upgraded version is unlocked.
-            final upgraded = nonBase.where((c) => c.upgradedUnlocked).toList();
-            if (upgraded.isNotEmpty) return upgraded.first.unlocked;
-            return nonBase.last.unlocked;
-          }
-          final upgraded = matches.where((c) => c.upgradedUnlocked).toList();
-          if (upgraded.isNotEmpty) return upgraded.first.unlocked;
         }
-        return matches.first.unlocked;
+        final upgraded = matches.where((c) => c.upgradedUnlocked).toList();
+        if (upgraded.isNotEmpty) return upgraded.first.unlocked;
+        return matches.any((c) => c.unlocked);
       }
     }
 

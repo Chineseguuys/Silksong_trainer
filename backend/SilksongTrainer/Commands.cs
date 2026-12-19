@@ -38,6 +38,8 @@ public static class Commands
                 return GetPdFields(query);
             case "/api/persistent":
                 return GetPersistentBools(query);
+            case "/api/relics":
+                return RunMain(GameStatus.BuildRelicsJson);
             case "/api/crests":
                 return RunMain(GameStatus.BuildCrestsJson);
             default:

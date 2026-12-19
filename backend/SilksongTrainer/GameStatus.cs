@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using UnityEngine;
 
 namespace SilksongTrainer;
 
@@ -175,6 +176,101 @@ public static class GameStatus
         }
 
         sb.Append("}}");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Per-relic collected state from PlayerData.Relics. Each CollectableRelic
+    /// stores its own IsCollected/IsDeposited flag keyed by asset name; map
+    /// items match those names after stripping punctuation.
+    /// </summary>
+    public static string BuildRelicsJson()
+    {
+        var sb = new StringBuilder(512);
+        sb.Append("{\"ok\":true");
+
+        if (!PlayerData.HasInstance || PlayerData.instance == null)
+        {
+            sb.Append(",\"inGame\":false,\"relics\":[]}");
+            return sb.ToString();
+        }
+
+        sb.Append(",\"inGame\":true,\"relics\":[");
+        bool first = true;
+        try
+        {
+            CollectableRelicsData relics = PlayerData.instance.Relics;
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                // Enumerate every relic asset so uncollected ones are returned as false too.
+                IReadOnlyList<CollectableRelic> allRelics = CollectableRelicManager.GetAllRelics();
+                if (allRelics != null)
+                {
+                    foreach (CollectableRelic relic in allRelics)
+                    {
+                        if (relic != null && !string.IsNullOrEmpty(relic.name))
+                        {
+                            names.Add(relic.name);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // manager not present; fall back to loaded assets / saved names below
+            }
+
+            try
+            {
+                foreach (CollectableRelic relic in Resources.FindObjectsOfTypeAll<CollectableRelic>())
+                {
+                    if (relic != null && !string.IsNullOrEmpty(relic.name))
+                    {
+                        names.Add(relic.name);
+                    }
+                }
+            }
+            catch
+            {
+                // ignore asset scan failure
+            }
+
+            if (relics != null)
+            {
+                foreach (string name in relics.GetValidNames())
+                {
+                    if (!string.IsNullOrEmpty(name))
+                    {
+                        names.Add(name);
+                    }
+                }
+            }
+
+            var sorted = new List<string>(names);
+            sorted.Sort(StringComparer.Ordinal);
+            foreach (string name in sorted)
+            {
+                CollectableRelicsData.Data data = relics != null ? relics.GetData(name) : default(CollectableRelicsData.Data);
+                if (!first)
+                {
+                    sb.Append(',');
+                }
+
+                first = false;
+                sb.Append('{');
+                sb.Append("\"name\":").Append(Snapshot.Quote(name));
+                sb.Append(",\"collected\":").Append(data.IsCollected || data.IsDeposited ? "true" : "false");
+                sb.Append(",\"deposited\":").Append(data.IsDeposited ? "true" : "false");
+                sb.Append('}');
+            }
+        }
+        catch (Exception e)
+        {
+            TrainerPlugin.Log?.LogWarning("Relic enumeration failed: " + e.Message);
+        }
+
+        sb.Append("]}");
         return sb.ToString();
     }
 

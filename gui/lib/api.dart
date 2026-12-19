@@ -51,8 +51,39 @@ class TrainerApi {
       _request('/api/pd', {'fields': fields.join(',')});
 
   /// Queries per-scene persistent bools; entries are "SceneName|PersistentID".
-  Future<Map<String, dynamic>> persistentBools(List<String> keys) =>
-      _request('/api/persistent', {'keys': keys.join(',')});
+  Future<Map<String, dynamic>> persistentBools(List<String> keys) async {
+    if (keys.isEmpty) {
+      return _request('/api/persistent', {'keys': ''});
+    }
+    // Keep each query well below the plugin's fixed 8 KB request buffer.
+    const chunkSize = 20;
+    final mergedValues = <String, dynamic>{};
+    var inGame = true;
+    for (var i = 0; i < keys.length; i += chunkSize) {
+      final end = i + chunkSize < keys.length ? i + chunkSize : keys.length;
+      final chunk = keys.sublist(i, end);
+      final res = await _request('/api/persistent', {'keys': chunk.join(',')});
+      if (res['inGame'] != true) inGame = false;
+      final values = res['values'];
+      if (values is Map) {
+        values.forEach((scene, ids) {
+          if (ids is! Map) return;
+          final key = scene.toString();
+          final existing = mergedValues[key];
+          final target = existing is Map<String, dynamic>
+              ? existing
+              : <String, dynamic>{};
+          ids.forEach((id, value) {
+            target[id.toString()] = value;
+          });
+          mergedValues[key] = target;
+        });
+      }
+    }
+    return {'ok': true, 'inGame': inGame, 'values': mergedValues};
+  }
+
+  Future<Map<String, dynamic>> relics() => _request('/api/relics');
 
   Future<Map<String, dynamic>> crests() => _request('/api/crests');
 

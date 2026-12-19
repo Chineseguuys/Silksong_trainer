@@ -169,7 +169,52 @@ public static class Collectibles
                 ItemMeta meta = GetMeta(item);
                 int amount = Safe(() => item.CollectedAmount, 0);
                 bool atMax = Safe(() => item.IsAtMax(), false);
-                bool collected = amount > 0 || atMax;
+                // Deposited mementos / reelbugs are removed from inventory; deposited
+                // relics no longer count as "in inventory" for CollectableItemRelicType.
+                bool deposited = false;
+                try
+                {
+                    PlayerData pdata = PlayerData.instance;
+                    if (pdata != null)
+                    {
+                        if (pdata.MementosDeposited != null &&
+                            pdata.MementosDeposited.GetData(name).IsDeposited)
+                        {
+                            deposited = true;
+                        }
+
+                        if (!deposited && pdata.ReelbugsDeposited != null &&
+                            pdata.ReelbugsDeposited.GetData(name).IsDeposited)
+                        {
+                            deposited = true;
+                        }
+
+                        if (!deposited && item is CollectableItemRelicType relicType &&
+                            relicType.Relics != null)
+                        {
+                            foreach (CollectableRelic relic in relicType.Relics)
+                            {
+                                if (relic == null)
+                                {
+                                    continue;
+                                }
+
+                                CollectableRelicsData.Data relicData = relic.SavedData;
+                                if (relicData.IsCollected || relicData.IsDeposited)
+                                {
+                                    deposited = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                    // keep deposited false
+                }
+
+                bool collected = amount > 0 || atMax || deposited;
 
                 // The master list contains unused/placeholder collectables with
                 // missing localisation keys ("!!/!!"). Hide those unless the
@@ -188,6 +233,7 @@ public static class Collectibles
                     Unique = meta.Unique,
                     AtMax = atMax,
                     Collected = collected,
+                    Deposited = deposited,
                 });
             }
         }
@@ -212,6 +258,7 @@ public static class Collectibles
             sb.Append(",\"unique\":").Append(entry.Unique ? "true" : "false");
             sb.Append(",\"atMax\":").Append(entry.AtMax ? "true" : "false");
             sb.Append(",\"collected\":").Append(entry.Collected ? "true" : "false");
+            sb.Append(",\"deposited\":").Append(entry.Deposited ? "true" : "false");
             sb.Append('}');
         }
         sb.Append("]}");
@@ -401,6 +448,7 @@ public static class Collectibles
         public bool Unique;
         public bool AtMax;
         public bool Collected;
+        public bool Deposited;
     }
 
     private sealed class SceneItemEntry

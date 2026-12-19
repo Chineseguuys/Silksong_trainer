@@ -1,49 +1,36 @@
 # Todo List
 
-## 收集品自动未收集判断（暂缓）
+## 收集品状态读取
 
-地图页目前只对**能精确逐点判断**的收集品读取游戏状态（约 138 / 194 个核心点位）。
-以下内容暂未实现，后续再考虑。
+地图页目前对所有核心收集品点位（197 / 197）读取游戏状态；上游地图数据缺失的 3 个走失跳蚤点位已补全。
+各分类的数据来源：
 
-### 1. 只能按类别统计、无法逐点判断的核心收集品（56 个点位）
-
-游戏存档只记录总数/等级，不记录地图上的具体位置；中间状态下无法知道哪些点位未收集。
-
-| 分类 | 点位数 | 游戏侧可用数据 | 备注 |
+| 分类 | 点位数 | 游戏侧数据来源 | 备注 |
 | --- | ---: | --- | --- |
-| 丝轴碎片 `spool` | 13 | `silkMax`、`silkSpoolParts` | 只有总进度 |
-| 忆境纪念盒 `locket` | 18 | `CollectableItem`：`Crest Socket Unlocker` 数量 | 18 个点位共用同一物品，只能看总数 |
-| 工艺金属 `craftmetal` | 6 | `CollectableItem`：`Tool Metal` 数量 | 6 个点位共用同一物品，只能看总数 |
-| 遗物 `relic` 非精确点位 | 19 | `/api/collectibles` 中 7 种遗物的数量 | 见下方说明 |
+| 面具碎片 `mask` | 14 | `SceneData.PersistentBools` | 每个 `Heart Piece` 拾取物的 `PersistentBoolItem`，键 `(场景名, 对象名)` |
+| 丝轴碎片 `spool` | 13 | `SceneData.PersistentBools` | 与游戏 `PlayerDataFixer.FixSilkSpools` 使用同一组键；商店/任务碎片只计入总进度 |
+| 走失的跳蚤 `flea` | 28 | `PlayerData.SavedFlea_*`、`uncagedGiantFlea` | 含 3 个上游遗漏点位（`SavedFlea_Crawl_06`、`SavedFlea_Peak_05c`、`SavedFlea_Slab_Cell`）与巨蚤 |
+| 工具 `tool` | 34 | `ToolItem.IsUnlocked` | 按英文内部名匹配（`Cogfly`→`Cogwork Flier`、`Pimpillo`→`Pimpilo`）；仅覆盖上游 34 个地图位置 |
+| 纹章 `crest` | 8 | `ToolCrest.IsUnlocked` | 按图标资源名精确匹配（猎手升级点对应 `Hunter_v3`） |
+| 能力 `ability` | 14 | `PlayerData.has*` | 直接读取各能力开关 |
+| 旋律 `melody` | 6 | `PlayerData` 对应字段 | `UnlockedFastTravelTeleport`、`HasMelody*`、`hasNeedolinMemoryPowerup`、`HasBoundCrestUpgrader` |
+| 丝之心 `silkheart` | 3 | Boss 击败字段（近似） | 游戏只保存总数 `silkRegenMax`；击败 Boss 后未触碰丝之心可能显示已收集 |
+| 忆境纪念盒 `locket` | 18 | `SceneData.PersistentBools` | 每个拾取物独立持久化布尔，不是共用物品库存 |
+| 遗物 `relic` | 22 | `PlayerData.Relics`（`CollectableRelic.SavedData`） | `IsCollected` 或 `IsDeposited`；已存入展板后库存归零不影响判断 |
+| 纪念品 `memento` | 9 | `pd` / `PersistentBools` / `Collectables` + `MementosDeposited` | 存入展板后库存清零仍显示已收集 |
+| 地图 `map` | 12 | `PlayerData.Has*Map` | 直接读取 |
+| 工艺金属 `craftmetal` | 6 | `SceneData.PersistentBools` | 每个拾取物独立持久化布尔 |
+| 苍白之油 `paleoil` | 1 | `SceneData.PersistentBools` | 使用后库存为 0 不影响判断 |
+| 钥匙 `key` | 9 | `pd` / `PersistentBools` / `HasSlabKeyA/B/C` | `Simple Key` 等共用物品不再按库存判断；已消耗的钥匙仍保持已收集 |
 
-已实现精确判断的面具碎片（14 个点位）：
+说明：
 
-- 每个 `Heart Piece` 拾取物都带 `PersistentBoolItem`，收集后会把 FSM 变量 `Activated` 写入场景持久化数据
-  `SceneData.PersistentBools`，键为 `(场景名, 对象名)`（如 `Peak_04c` / `Heart Piece`）。
-- 插件通过 `/api/persistent` 读取这些布尔值，地图页按上游 `key` 字段逐点判断；
-  `heartPieces` / `maxHealthBase` 仍只表示总进度（已收集碎片数 = `(maxHealthBase - 5) * 4 + heartPieces`）。
+- 拾取物的 `PersistentBoolItem` 在游戏保存持久化对象时写入 `SceneData.PersistentBools`（存档、切场景等时机）；
+  如果刚拾取但游戏尚未保存持久化数据，地图可能短暂显示为未收集，稍后同步即可。
+- 工具分类的地图点位只对应上游整理出的 34 个世界获取位置；游戏内还有商店、任务等途径解锁的其余工具，
+  这些没有地图点位（「收集品」页的清单仍会列出）。
 
-已实现精确判断的遗物点位（3 个）：
-
-- `UI/INV_NAME_R_ANCIENT_EGG`（1 个点位，`R Ancient Egg`）
-- `UI/INV_NAME_R_PSALM_CYL_MELODY`（1 个点位，`R Librarian Melody Cylinder`）
-- `collectedBayKelpPsalmCylinder`（1 个点位，带 `pd` 字段）
-
-暂未实现的遗物类型（19 个点位，只能知道每类收集了几个）：
-
-- `R Seal Chit`：4 个点位
-- `R Psalm Cylinder`：5 个点位（其中 1 个已由 `pd` 精确判断，剩 4 个）
-- `R Bone Record`：5 个点位
-- `R Weaver Record`：3 个点位
-- `R Weaver Totem`：3 个点位
-
-后续可考虑：
-
-- 在分类行显示类别进度（例如 `2 / 14`）
-- 当已收集数为 0 或等于该类别总数时，对整类做“全部未收集 / 全部已收集”的粗略推断
-- 其余中间状态继续使用地图页现有的手动“已收集”标记
-
-### 2. 额外设施 / 通路 / 垂钓点位（未纳入自动收集判断）
+### 2. 额外设施 / 通路 / 垂钓点位（使用手动标记）
 
 这些分类不是传统意义上的“收集品”，或游戏没有可靠的未收集状态：
 
@@ -57,17 +44,8 @@
 - 上锁的门 `lock`：20
 - 水生虫 `fish`：165
 
-### 3. 数据/映射层的已知待验证项
+### 3. 后续功能（不在本次范围）
 
-- 游戏有 3 个跳蚤字段没有出现在地图数据中：`SavedFlea_Crawl_06`、`SavedFlea_Peak_05c`、`SavedFlea_Slab_Cell`。
-  地图 25 个跳蚤点位（含巨蚤 `uncagedGiantFlea`）已全部由 `pd` 精确判断。
-- 钥匙 `HasSlabKeyA/B/C` 是否会在使用后被消耗，需要进游戏实测；如果会消耗，地图可能把已使用的钥匙显示为未收集。
-- `bellshrine_coral` 的 `Simple Key` 目前按 `CollectableItem` 内部名 `Simple Key` 匹配，需要实测确认对应关系。
-- 纹章 `Tools/CREST_HUNTER_NAME`（猎手纹章升级）在多版本纹章中的精确匹配需要进游戏对照 `/api/crests` 结果确认。
-- 自动状态目前在地图页打开时读取一次，并提供“同步游戏状态”按钮手动刷新；尚未做后台持续轮询或实时同步。
-
-### 4. 后续功能（不在本次范围）
-
+- 在分类行显示类别进度（例如 `2 / 14`）
 - 大地图上显示主角（大黄蜂）实时位置（需要结合 `rooms.json` 与主角场景坐标）
-- 地图页与游戏内收集状态自动实时刷新
-- 聚合类收集品的进度显示与粗略推断
+- 自动状态目前在地图页打开时读取一次，并提供“同步游戏状态”按钮手动刷新；尚未做后台持续轮询或实时同步

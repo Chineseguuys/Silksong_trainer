@@ -18,9 +18,9 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
   工具描述取自游戏本地化文本，跟随游戏语言。
 - **收集品**：读取全部收集品的名称、描述、数量与收集状态；跳蚤可按区域解锁官方
   地图标记，在所有已绘制地图的区域显示未收集跳蚤；当前场景的独特收集品显示世界坐标。
-- **全地图**：Flutter 原生互动地图页，内置 750 个收集品点位、24 个分类、地图原画与 201 个图标；
+- **全地图**：Flutter 原生互动地图页，内置 753 个收集品点位、24 个分类、地图原画与 201 个图标；
   支持滚轮缩放、拖拽平移、分类过滤、搜索、详情卡片（获取提示、鱼类概率）和“已收集”标记。
-  可读取游戏存档，对约 138 个可精确判断的点位自动标记已收集/未收集；其余聚合类仍使用手动标记，
+  可读取游戏存档，对全部 197 个核心收集品点位逐点自动标记已收集/未收集；设施/通路类仍使用手动标记，
   详见 [docs/TODO.md](docs/TODO.md)。地图页离线也可用。
 - **作弊**：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
   禁用丝线流失、快速治疗、游戏速度（25%～300%）。
@@ -57,7 +57,7 @@ flowchart LR
 ## 全地图数据与版权
 
 - 地图页的静态资源从 `silksong_maps` 导入到 `gui/assets/map/`：
-  - `items.json`：750 个点位、24 个分类、57 个区域标签、65 个房间
+  - `items.json`：753 个点位、24 个分类、57 个区域标签、65 个房间
   - `map.webp`：5632×3015 地图原画；右侧把《悲恸之海》DLC 的 10 张岛屿地图拆成独立分面排列
   - `icons/`：201 个点位图标
 - DLC 地图重叠修复：游戏地图场景里 10 个 `GameMapIsolatedSceneGroup`（加莫加、劫掠者堡垒、
@@ -70,6 +70,8 @@ flowchart LR
   且缺少圣堡钟道。`tools/bellway_stations.json` 按游戏 `FastTravelScenes` 的 12 个
   `FastTravelLocations` 目的地，把 `bellway` 点位替换为对应场景中 `Bellway Toll Machine`
   （Bonetown / Bone 为 `Travel Interaction`）的实际地图坐标，导入脚本会自动应用。
+- 跳蚤点位补全：上游漏掉了 3 个可解救的走失跳蚤（`SavedFlea_Crawl_06`、`SavedFlea_Peak_05c`、
+  `SavedFlea_Slab_Cell`）。`tools/extra_map_items.json` 按对应场景对象位置补全，导入脚本自动追加。
 - 点位数据与中文文案整理自开源项目
   [mrtinotano/SilksongCompletionMap](https://github.com/mrtinotano/SilksongCompletionMap)（MIT）。
   地图原画、图标及游戏名称版权归 Team Cherry 所有，本项目为非官方同人作品。
@@ -77,11 +79,12 @@ flowchart LR
   `$XDG_CONFIG_HOME/silksong-trainer/map_progress.json`（未设置时使用
   `~/.config/silksong-trainer/map_progress.json`），不会修改游戏存档。
 - 地图页打开时会尝试读取游戏状态，也可点击左侧「同步游戏状态」手动刷新：
-  - 精确自动判断：跳蚤、工具、能力、地图、旋律、丝之心、纪念品、纹章、钥匙、苍白油、
-    面具碎片（读取各 Heart Piece 拾取物在 `SceneData.PersistentBools` 中的逐点收集标记），
-    以及可确定类型的遗物点位，约 138 个核心点位；
-  - 聚合类（丝轴碎片、忆境纪念盒、工艺金属、多位置遗物）只能读总数，
-    仍使用手动标记，未实现部分记录在 [docs/TODO.md](docs/TODO.md)。
+  - 精确自动判断（共 197 个核心收集品点位）：跳蚤（含补全的 3 个点位）、工具、能力、地图、旋律、
+    丝之心（Boss 击败标记近似）、纪念品、纹章、钥匙、苍白之油；面具碎片、灵丝轴碎片、忆境纪念盒、
+    制造金属通过 `SceneData.PersistentBools` 逐拾取物判断；全部 22 个遗物点位通过
+    `PlayerData.Relics` 的 `IsCollected/IsDeposited` 判断；
+  - 设施与通路类（长椅、钟道、念珠、甲壳碎片、其它、需要能力的通路、上锁的门、水生虫）仍使用手动标记，
+    说明见 [docs/TODO.md](docs/TODO.md)。
 - 源数据更新后重新导入并构建：
 
   ```bash
@@ -435,6 +438,7 @@ GUI 通过 HTTP 连接 `127.0.0.1:8765`，或使用 `SILK_API_PORT` 指定的端
 | `GET /api/collectibles/scene` | 当前场景独特收集品及其世界坐标 |
 | `GET /api/pd?fields=HasAbyssMap,hasSuperJump` | 读取指定 `PlayerData` 字段 |
 | `GET /api/persistent?keys=Peak_04c\|Heart Piece,...` | 读取指定场景 `SceneData.PersistentBools` 持久化布尔值 |
+| `GET /api/relics` | 逐个遗物的 `IsCollected / IsDeposited` 状态 |
 | `GET /api/crests` | 纹章名称、显示名与解锁状态 |
 
 支持的 `field`：
@@ -481,7 +485,7 @@ gui/                       Flutter Linux 桌面端
   lib/map/                 原生全地图页
     map_page.dart          筛选面板、搜索、详情卡、进度
     map_canvas.dart        缩放拖拽与 CustomPainter 绘制
-    map_data.dart          750 个点位的数据模型
+    map_data.dart          753 个点位的数据模型
     map_status.dart        游戏状态与地图点位的精确对应
     map_store.dart         已收集标记本地持久化
   assets/map/              地图资源（items.json / map.webp / icons）
@@ -489,6 +493,7 @@ tools/import_silksong_maps.py  从 silksong_maps 导入地图数据与资源
 tools/rebuild_map_from_game.py 从本机游戏重绘地图原画并分离 DLC 岛屿分面
 tools/dlc_map_layout.json       DLC 岛屿分面布局与坐标平移（由上面的脚本生成）
 tools/bellway_stations.json     12 个钟道站点的正确位置与所在区域（替换上游 BellBench 误标）
+tools/extra_map_items.json      上游遗漏的 3 个走失跳蚤点位
 scripts/                   安装、构建、运行、卸载脚本
 docs/research.md           机制研究与现有修改器分析
 docs/TODO.md               未实现功能与待验证项
@@ -521,8 +526,8 @@ docs/TODO.md               未实现功能与待验证项
 - 除跳蚤外，游戏没有收集品的全局位置数据库；跨场景地图标记需要预生成场景坐标库，
   当前版本未实现，只提供清单、收集状态和当前场景的世界坐标。
 - 收集品清单可能包含后期内容与名称剧透，可用「未收集 / 已收集」筛选。
-- 全地图页只对可精确映射的约 138 个点位自动读取游戏状态；聚合类收集品仍使用本地手动标记，
-  未实现部分见 [docs/TODO.md](docs/TODO.md)。地图点位是静态数据快照，游戏更新后需要重新运行
+- 全地图页对全部 197 个核心收集品点位自动读取游戏状态；设施/通路类点位仍使用本地手动标记，
+  丝之心使用 Boss 击败标记近似，详见 [docs/TODO.md](docs/TODO.md)。地图点位是静态数据快照，游戏更新后需要重新运行
   `tools/import_silksong_maps.py` 导入；要同步新的地图原画，再运行
   `tools/rebuild_map_from_game.py` 重建 DLC 岛屿分面。
 - 「饰品」与「收集品」页不再后台轮询：进入页面或点击右上角刷新时才读取。

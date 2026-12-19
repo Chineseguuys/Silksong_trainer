@@ -1,0 +1,93 @@
+{
+ "version": 1,
+ "note": "Upstream silksong_maps omits three rescue-able fleas that exist in the game save: SavedFlea_Crawl_06 (flea carried by the Aspid Collector in Crawl_06), SavedFlea_Peak_05c (Flea Rescue Activation on the frozen Snowflake Chunk in Peak_05c) and SavedFlea_Slab_Cell (Flea Rescue Activation on the Flea Slab Cage in Slab_Cell). Their positions are the scene object positions scaled into each room bbox like upstream items.",
+ "items": [
+  {
+   "id": "crawl_06:Flea Rescue",
+   "cat": "flea",
+   "catName": "走失的跳蚤",
+   "name": "走失的跳蚤",
+   "area": "沙噬虫道",
+   "x": -409.264,
+   "y": 58.104,
+   "icon": "assets/map/icons/pin_flea.png",
+   "tips": [
+    "沙噬虫道：击败抓住跳蚤的飞天收集者后解救。"
+   ],
+   "pd": "SavedFlea_Crawl_06",
+   "nk": "ui:one.flea",
+   "en": "Pulga perdida",
+   "key": null,
+   "note": {
+    "room": "Crawl_06",
+    "scene": "crawl_06.bundle",
+    "anchor": [
+     77.35,
+     28.11
+    ],
+    "tilemap": [
+     85,
+     35
+    ]
+   }
+  },
+  {
+   "id": "peak_05c:Flea Rescue Activation",
+   "cat": "flea",
+   "catName": "走失的跳蚤",
+   "name": "走失的跳蚤",
+   "area": "雪灵山",
+   "x": -411.275,
+   "y": 75.438,
+   "icon": "assets/map/icons/pin_flea.png",
+   "tips": [
+    "雪灵山：解救被冻结在雪块中的跳蚤。"
+   ],
+   "pd": "SavedFlea_Peak_05c",
+   "nk": "ui:one.flea",
+   "en": "Pulga perdida",
+   "key": null,
+   "note": {
+    "room": "Peak_05c",
+    "scene": "peak_05c.bundle",
+    "anchor": [
+     246.66,
+     115.87
+    ],
+    "tilemap": [
+     268,
+     125
+    ]
+   }
+  },
+  {
+   "id": "slab_cell:Flea Rescue Activation",
+   "cat": "flea",
+   "catName": "走失的跳蚤",
+   "name": "走失的跳蚤",
+   "area": "罪石牢狱",
+   "x": -404.904,
+   "y": 73.323,
+   "icon": "assets/map/icons/pin_flea.png",
+   "tips": [
+    "罪石牢狱：解救关在牢笼中的跳蚤。"
+   ],
+   "pd": "SavedFlea_Slab_Cell",
+   "nk": "ui:one.flea",
+   "en": "Pulga perdida",
+   "key": null,
+   "note": {
+    "room": "Slab_Cell",
+    "scene": "slab_cell.bundle",
+    "anchor": [
+     53.51,
+     8.31
+    ],
+    "tilemap": [
+     100,
+     28
+    ]
+   }
+  }
+ ]
+}
