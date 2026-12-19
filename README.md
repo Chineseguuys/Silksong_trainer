@@ -18,7 +18,7 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
   工具描述取自游戏本地化文本，跟随游戏语言。
 - **收集品**：读取全部收集品的名称、描述、数量与收集状态；跳蚤可按区域解锁官方
   地图标记，在所有已绘制地图的区域显示未收集跳蚤；当前场景的独特收集品显示世界坐标。
-- **全地图**：Flutter 原生互动地图页，内置 753 个收集品点位、24 个分类、地图原画与 201 个图标；
+- **全地图**：Flutter 原生互动地图页，内置 760 个收集品点位、25 个分类、地图原画与 202 个图标；
   支持滚轮缩放、拖拽平移、分类过滤、搜索、详情卡片（获取提示、鱼类概率）和“已收集”标记。
   可读取游戏存档，对全部 197 个核心收集品点位逐点自动标记已收集/未收集；设施/通路类仍使用手动标记，
   详见 [docs/TODO.md](docs/TODO.md)。地图页离线也可用。
@@ -57,9 +57,9 @@ flowchart LR
 ## 全地图数据与版权
 
 - 地图页的静态资源从 `silksong_maps` 导入到 `gui/assets/map/`：
-  - `items.json`：753 个点位、24 个分类、57 个区域标签、65 个房间
+  - `items.json`：760 个点位、25 个分类、57 个区域标签、65 个房间
   - `map.webp`：5632×3015 地图原画；右侧把《悲恸之海》DLC 的 10 张岛屿地图拆成独立分面排列
-  - `icons/`：201 个点位图标
+  - `icons/`：202 个点位图标
 - DLC 地图重叠修复：游戏地图场景里 10 个 `GameMapIsolatedSceneGroup`（加莫加、劫掠者堡垒、
   溺亡海渊、无畏号以及地下海的 6 个小岛）共用同一组场景坐标，只在玩家所在岛屿时单独显示；
   上游静态原画把它们按原始坐标叠在了一起。`tools/rebuild_map_from_game.py` 从本机游戏
@@ -70,6 +70,10 @@ flowchart LR
   且缺少圣堡钟道。`tools/bellway_stations.json` 按游戏 `FastTravelScenes` 的 12 个
   `FastTravelLocations` 目的地，把 `bellway` 点位替换为对应场景中 `Bellway Toll Machine`
   （Bonetown / Bone 为 `Travel Interaction`）的实际地图坐标，导入脚本会自动应用。
+- 圣脉枢管（`tube`）点位补全：上游数据未收录游戏地图中的 `Tube Pin` 标记。`tools/tube_stations.json`
+  从 `maps_assets_all.bundle` 的 `Game_Map` 地图预制体读取 7 个 `TubeTravelLocations` 站点
+  （摇篮圣所枢纽、圣咏殿西、圣堡工厂、圣堡钟道、高庭、圣歌盟地、忆廊）的原生地图坐标，
+  并使用地图图集中的 `pin_tube_station` 图标；导入脚本自动新增 `圣脉枢管` 分类与 7 个点位。
 - 跳蚤点位补全：上游漏掉了 3 个可解救的走失跳蚤（`SavedFlea_Crawl_06`、`SavedFlea_Peak_05c`、
   `SavedFlea_Slab_Cell`）。`tools/extra_map_items.json` 按对应场景对象位置补全，导入脚本自动追加。
 - 点位数据与中文文案整理自开源项目
@@ -83,7 +87,7 @@ flowchart LR
     丝之心（Boss 击败标记近似）、纪念品、纹章、钥匙、苍白之油；面具碎片、灵丝轴碎片、忆境纪念盒、
     制造金属通过 `SceneData.PersistentBools` 逐拾取物判断；全部 22 个遗物点位通过
     `PlayerData.Relics` 的 `IsCollected/IsDeposited` 判断；
-  - 设施与通路类（长椅、钟道、念珠、甲壳碎片、其它、需要能力的通路、上锁的门、水生虫）仍使用手动标记，
+  - 设施与通路类（长椅、钟道、圣脉枢管、念珠、甲壳碎片、其它、需要能力的通路、上锁的门、水生虫）仍使用手动标记，
     说明见 [docs/TODO.md](docs/TODO.md)。
 - 源数据更新后重新导入并构建：
 
@@ -485,7 +489,7 @@ gui/                       Flutter Linux 桌面端
   lib/map/                 原生全地图页
     map_page.dart          筛选面板、搜索、详情卡、进度
     map_canvas.dart        缩放拖拽与 CustomPainter 绘制
-    map_data.dart          753 个点位的数据模型
+    map_data.dart          760 个点位的数据模型
     map_status.dart        游戏状态与地图点位的精确对应
     map_store.dart         已收集标记本地持久化
   assets/map/              地图资源（items.json / map.webp / icons）
@@ -493,6 +497,7 @@ tools/import_silksong_maps.py  从 silksong_maps 导入地图数据与资源
 tools/rebuild_map_from_game.py 从本机游戏重绘地图原画并分离 DLC 岛屿分面
 tools/dlc_map_layout.json       DLC 岛屿分面布局与坐标平移（由上面的脚本生成）
 tools/bellway_stations.json     12 个钟道站点的正确位置与所在区域（替换上游 BellBench 误标）
+tools/tube_stations.json        7 个圣脉枢管站点的位置、区域与解锁字段（补全上游缺失）
 tools/extra_map_items.json      上游遗漏的 3 个走失跳蚤点位
 scripts/                   安装、构建、运行、卸载脚本
 docs/research.md           机制研究与现有修改器分析

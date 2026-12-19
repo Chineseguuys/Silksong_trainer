@@ -318,6 +318,7 @@ class _MapPainter extends CustomPainter {
     'rosary': Color(0xFFBCAAA4),
     'bench': Color(0xFF8D6E63),
     'bellway': Color(0xFF6D9EEB),
+    'tube': Color(0xFFCE93D8),
     'misc': Color(0xFF9E9E9E),
     'gate': Color(0xFF26C6DA),
     'lock': Color(0xFFFFD740),

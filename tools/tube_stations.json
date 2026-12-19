@@ -1,0 +1,101 @@
+{
+ "version": 1,
+ "note": "Actual Ventrica / Tube fast-travel stations (Chinese in-game name: 圣脉枢管). The upstream silksong_maps item dump does not include these because it only exports collectable items and hand-picked map pins; the station markers are MapPin objects inside the game's maps_assets_all.bundle (Game_Map / ... / Tube Pin) with the pin_tube_station sprite from hornet_map.spriteatlas. Positions below are the raw game map-space coordinates of those Tube Pin objects, which line up with the map.webp rendered from the same bundle. TubeTravelLocations (FastTravelScenes.cs) has 7 destinations; the Hub station appears twice (Tube_Hub_right for the normal map and Tube_Hub_Destroyed for the Act 3 map, nearly identical position), so 10 Tube Pin objects collapse to 7 locations. Unlock flags are the six PlayerData bools read by TubeTravelMapButtonBase.IsUnlocked (Hub has no bool, it is always available).",
+ "category": {
+  "id": "tube",
+  "name": "圣脉枢管",
+  "group": "extras",
+  "groupName": "设施与杂项",
+  "defaultOn": false,
+  "icon": "assets/map/icons/pin_tube_station.png",
+  "after": "bellway"
+ },
+ "station_tip": "圣脉枢管快速旅行站点。与圣脉枢管站交互，可在已解锁的圣脉枢管站之间穿梭（共 7 站）。",
+ "stations": [
+  {
+   "id": "tube_station:Hub",
+   "destination": "Hub",
+   "scene": "Tube_Hub",
+   "room": "Tube_Hub",
+   "area": "摇篮圣所",
+   "x": -389.737,
+   "y": 79.96,
+   "unlock_pd": null,
+   "map_pin": "Game_Map_Hornet/Cradle/Tube_Hub_right/Tube Pin",
+   "note": "Also has an Act 3 variant at Game_Map_Hornet/Cradle/Tube_Hub_Destroyed/Tube Pin (-389.75, 79.951).",
+   "hint": "位于摇篮圣所的枢纽站（第三幕地图中为已损毁的 Tube_Hub_Destroyed 变体，位置几乎相同）。"
+  },
+  {
+   "id": "tube_station:Song",
+   "destination": "Song",
+   "scene": "Song_01b",
+   "room": "Song_01b",
+   "area": "圣咏殿",
+   "x": -398.869,
+   "y": 70.964,
+   "unlock_pd": "UnlockedSongTube",
+   "map_pin": "Game_Map_Hornet/Song/Song_01b/Tube Pin",
+   "hint": "位于圣咏殿西侧 Song_01b 房间，圣咏殿长椅附近。"
+  },
+  {
+   "id": "tube_station:Under",
+   "destination": "Under",
+   "scene": "Under_22",
+   "room": "Under_22",
+   "area": "圣堡工厂",
+   "x": -392.348,
+   "y": 67.417,
+   "unlock_pd": "UnlockedUnderTube",
+   "map_pin": "Game_Map_Hornet/Under/Under_22/Tube Pin",
+   "hint": "位于圣堡工厂 Under_22 房间。"
+  },
+  {
+   "id": "tube_station:CityBellway",
+   "destination": "CityBellway",
+   "scene": "Bellway_City",
+   "room": "Bellway_City",
+   "area": "圣咏殿",
+   "x": -386.864,
+   "y": 70.853,
+   "unlock_pd": "UnlockedCityBellwayTube",
+   "map_pin": "Game_Map_Hornet/Song/Bellway_City/Tube Pin",
+   "hint": "位于圣堡钟道 Bellway_City 房间，与钟道站相邻。"
+  },
+  {
+   "id": "tube_station:Hang",
+   "destination": "Hang",
+   "scene": "Hang_06b",
+   "room": "Hang_06b",
+   "area": "高庭",
+   "x": -392.513,
+   "y": 75.331,
+   "unlock_pd": "UnlockedHangTube",
+   "map_pin": "Game_Map_Hornet/Hang/Hang_06b/Tube Pin",
+   "hint": "位于高庭 Hang_06b 房间，高庭长椅附近。"
+  },
+  {
+   "id": "tube_station:Enclave",
+   "destination": "Enclave",
+   "scene": "Song_Enclave_Tube",
+   "room": "Song_Enclave_Tube",
+   "area": "圣咏殿",
+   "x": -386.205,
+   "y": 75.135,
+   "unlock_pd": "UnlockedEnclaveTube",
+   "map_pin": "Game_Map_Hornet/Song/Song_Enclave_Tube/Tube Pin",
+   "hint": "位于圣歌盟地 Song_Enclave_Tube 房间，圣歌盟地长椅附近。"
+  },
+  {
+   "id": "tube_station:Arborium",
+   "destination": "Arborium",
+   "scene": "Arborium_Tube",
+   "room": "Arborium_Tube",
+   "area": "忆廊",
+   "x": -389.626,
+   "y": 77.238,
+   "unlock_pd": "UnlockedArboriumTube",
+   "map_pin": "Game_Map_Hornet/Arborium/Arborium_Tube/Tube Pin (1)",
+   "hint": "位于忆廊 Arborium_Tube 房间。"
+  }
+ ]
+}

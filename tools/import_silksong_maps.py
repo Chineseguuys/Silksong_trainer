@@ -17,6 +17,10 @@ When tools/bellway_stations.json exists the upstream 'bellway' markers
 (which were placed on BellBench pay-to-unlock props) are replaced with the
 12 real Bellway fast-travel stations.
 
+When tools/tube_stations.json exists the 7 Ventrica / 圣脉枢管 fast-travel
+stations extracted from the game's map sprite bundle are added as a 'tube'
+category.
+
 When tools/extra_map_items.json exists its items (three flea rescues missing
 from the upstream data) are appended to the payload.
 """
@@ -32,6 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DEST = ROOT / "gui" / "assets" / "map"
 DEFAULT_LAYOUT = ROOT / "tools" / "dlc_map_layout.json"
 DEFAULT_BELLWAY = ROOT / "tools" / "bellway_stations.json"
+DEFAULT_TUBE = ROOT / "tools" / "tube_stations.json"
 DEFAULT_EXTRA_ITEMS = ROOT / "tools" / "extra_map_items.json"
 
 # Raw upstream area keys that belong to the Sea of Sorrow island maps.
@@ -185,6 +190,72 @@ def apply_bellway_stations(payload: dict) -> int:
     return len(stations)
 
 
+def apply_tube_stations(payload: dict) -> int:
+    """Add the 7 Ventrica / 圣脉枢管 fast-travel station markers + category."""
+    if not DEFAULT_TUBE.exists():
+        return 0
+    data = json.loads(DEFAULT_TUBE.read_text(encoding="utf-8"))
+    stations = data.get("stations", [])
+    cat_info = data.get("category")
+    if not stations or not cat_info:
+        return 0
+
+    cat_id = str(cat_info["id"])
+    icon = cat_info.get("icon")
+    name = cat_info.get("name") or cat_id
+    items = [it for it in payload.get("items", []) if it.get("cat") != cat_id]
+    existing_ids = {str(it.get("id")) for it in items}
+    cat_name = cat_info.get("catName") or name
+
+    tip = data.get("station_tip")
+    for st in stations:
+        item_id = str(st["id"])
+        if item_id in existing_ids:
+            continue
+        tips = [tip] if tip else []
+        hint = st.get("hint")
+        if hint:
+            tips.append(hint)
+        items.append({
+            "id": item_id,
+            "cat": cat_id,
+            "catName": cat_name,
+            "name": name,
+            "area": str(st["area"]),
+            "x": st["x"],
+            "y": st["y"],
+            "icon": icon,
+            "tips": tips,
+            "fish": [],
+            "pd": None,
+            "nk": None,
+            "en": None,
+            "key": None,
+        })
+        existing_ids.add(item_id)
+
+    payload["items"] = items
+    categories = [c for c in payload.get("categories", []) if c.get("id") != cat_id]
+    new_cat = {
+        "id": cat_id,
+        "name": name,
+        "group": cat_info.get("group", "extras"),
+        "groupName": cat_info.get("groupName", "设施与杂项"),
+        "defaultOn": bool(cat_info.get("defaultOn", False)),
+        "icon": icon,
+        "count": len(stations),
+    }
+    after_id = cat_info.get("after")
+    insert_at = next(
+        (i + 1 for i, c in enumerate(categories) if c.get("id") == after_id),
+        len(categories),
+    )
+    categories.insert(insert_at, new_cat)
+    payload["categories"] = categories
+    print(f"Added {len(stations)} '{cat_id}' station markers: {name}")
+    return len(stations)
+
+
 def apply_extra_items(payload: dict) -> int:
     """Append map items that upstream data omits (e.g. three flea rescues)."""
     if not DEFAULT_EXTRA_ITEMS.exists():
@@ -282,6 +353,7 @@ def main() -> int:
         )
 
     bellway_count = apply_bellway_stations(payload)
+    tube_count = apply_tube_stations(payload)
     extra_count = apply_extra_items(payload)
 
     payload["_meta"] = {
@@ -291,6 +363,7 @@ def main() -> int:
         "mappingMetadata": bool(raw_by_id),
         "dlcIslandPanels": bool(layout),
         "bellwayStations": bool(bellway_count),
+        "tubeStations": bool(tube_count),
         "extraItems": bool(extra_count),
     }
 

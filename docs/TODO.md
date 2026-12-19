@@ -36,6 +36,7 @@
 
 - 长椅 `bench`：107
 - 钟道 `bellway`：12
+- 圣脉枢管 `tube`：7（圣脉枢管站位置来自游戏 `Game_Map` 中的 `Tube Pin`；游戏另有 `PlayerData.Unlocked*Tube` 解锁标记，目前与其它设施类一样使用手动标记）
 - 沙克拉 `mapper`：18
 - 念珠 `rosary`：46
 - 甲壳碎片 `shards`：16
