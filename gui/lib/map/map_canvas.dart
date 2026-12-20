@@ -118,7 +118,9 @@ class MapCanvasState extends State<MapCanvas> {
   MapItem? _hitTest(Offset local) {
     if (_size.isEmpty) return null;
     final p = _screenToMap(local);
-    final markerScale = (_view.width / 45).clamp(0.22, 1.05).toDouble();
+    // Marker size is tied to the view width so it stays constant on screen
+    // while zooming (matching the map labels and _MapPainter's markers).
+    final markerScale = _view.width / 45;
     final radius = 0.6 * markerScale;
     var bestDist = radius * radius;
     MapItem? best;
@@ -404,8 +406,10 @@ class _MapPainter extends CustomPainter {
       );
     }
 
-    // Markers
-    final markerScale = (view.width / 45).clamp(0.22, 1.05).toDouble();
+    // Markers: markerScale is expressed in map units but is proportional to
+    // the visible view width, so after the canvas zoom (s) the icons keep a
+    // constant on-screen size at every zoom level — just like area labels.
+    final markerScale = view.width / 45;
     final markerCull = view.inflate(markerScale * 2.5);
     final q = query.trim().toLowerCase();
     final dotPaint = Paint()..style = PaintingStyle.fill;
