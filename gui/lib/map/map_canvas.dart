@@ -22,6 +22,9 @@ class MapCanvas extends StatefulWidget {
     required this.onSelect,
     required this.onToggleDone,
     required this.onBackgroundTap,
+    this.playerPosition,
+    this.playerIcon,
+    this.onUserPan,
   });
 
   final MapData data;
@@ -35,6 +38,9 @@ class MapCanvas extends StatefulWidget {
   final ValueChanged<String> onSelect;
   final ValueChanged<String> onToggleDone;
   final VoidCallback onBackgroundTap;
+  final Offset? playerPosition;
+  final ui.Image? playerIcon;
+  final VoidCallback? onUserPan;
 
   @override
   State<MapCanvas> createState() => MapCanvasState();
@@ -74,14 +80,33 @@ class MapCanvasState extends State<MapCanvas> {
   }
 
   void focusOn(MapItem item) {
+    centerOn(Offset(item.x, item.y));
+  }
+
+  /// Center the view on a map-space point, zooming in to a readable room
+  /// scale if the current view is wider than that.
+  void centerOn(Offset point) {
     final base = widget.data.baseView;
     final w = math.min(_view.width, 16.0);
     final h = w * base.height / base.width;
     setState(() {
       _view = Rect.fromCenter(
-        center: Offset(item.x, item.y),
+        center: point,
         width: w,
         height: h,
+      );
+    });
+  }
+
+  /// Keep following a moving point (e.g. the player marker) without changing
+  /// the zoom level the user chose.
+  void panTo(Offset point) {
+    if (_size.isEmpty) return;
+    setState(() {
+      _view = Rect.fromCenter(
+        center: point,
+        width: _view.width,
+        height: _view.height,
       );
     });
   }
@@ -167,6 +192,7 @@ class MapCanvasState extends State<MapCanvas> {
     if (!_moved) {
       _moved = true;
       setState(() => _dragging = true);
+      widget.onUserPan?.call();
     }
     final s = _scaleFor(_size, _startView!);
     if (s <= 0) return;
@@ -258,6 +284,8 @@ class MapCanvasState extends State<MapCanvas> {
                     hideDone: widget.hideDone,
                     query: widget.query,
                     selectedId: widget.selectedId,
+                    playerPosition: widget.playerPosition,
+                    playerIcon: widget.playerIcon,
                   ),
                 ),
               ),
@@ -280,6 +308,8 @@ class _MapPainter extends CustomPainter {
     required this.hideDone,
     required this.query,
     required this.selectedId,
+    this.playerPosition,
+    this.playerIcon,
   });
 
   final MapData data;
@@ -291,6 +321,8 @@ class _MapPainter extends CustomPainter {
   final bool hideDone;
   final String query;
   final String? selectedId;
+  final Offset? playerPosition;
+  final ui.Image? playerIcon;
 
   static const _doneFilter = ColorFilter.matrix(<double>[
     0.08504, 0.28608, 0.02888, 0, 0,
@@ -469,7 +501,83 @@ class _MapPainter extends CustomPainter {
       }
     }
 
+    // Player marker: drawn last so it stays visible above collectable icons.
+    final player = playerPosition;
+    if (player != null && markerCull.contains(player)) {
+      _drawPlayerMarker(canvas, player, markerScale);
+    }
+
     canvas.restore();
+  }
+
+  void _drawPlayerMarker(Canvas canvas, Offset center, double scale) {
+    // Uses the same view-width-proportional scale as collectable markers, so
+    // its on-screen size stays constant at every zoom level.
+    final icon = playerIcon;
+    if (icon != null) {
+      final iw = icon.width.toDouble();
+      final ih = icon.height.toDouble();
+      final boxW = 2.5 * scale;
+      final boxH = boxW * ih / iw;
+      // Anchor Hornet's body (not the needle tip) on the player's map point.
+      const anchorX = 0.32;
+      const anchorY = 0.55;
+      final dst = Rect.fromLTWH(
+        center.dx - boxW * anchorX,
+        center.dy - boxH * anchorY,
+        boxW,
+        boxH,
+      );
+      final shadowPaint = Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter = const ColorFilter.mode(
+          Color(0x66000000),
+          BlendMode.srcIn,
+        );
+      canvas.drawImageRect(
+        icon,
+        Rect.fromLTWH(0, 0, iw, ih),
+        dst.shift(Offset(0.05 * scale, 0.07 * scale)),
+        shadowPaint,
+      );
+      canvas.drawImageRect(
+        icon,
+        Rect.fromLTWH(0, 0, iw, ih),
+        dst,
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      return;
+    }
+
+    // Fallback while the Hornet marker image is still loading.
+    canvas.drawCircle(
+      center,
+      1.14 * scale,
+      Paint()..color = const Color(0x38FF5252),
+    );
+    canvas.drawCircle(
+      center,
+      0.68 * scale,
+      Paint()..color = const Color(0xC0000000),
+    );
+    canvas.drawCircle(
+      center,
+      0.57 * scale,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.12 * scale
+        ..color = const Color(0xFFFFFFFF),
+    );
+    canvas.drawCircle(
+      center,
+      0.45 * scale,
+      Paint()..color = const Color(0xFFFF5252),
+    );
+    canvas.drawCircle(
+      center,
+      0.14 * scale,
+      Paint()..color = const Color(0xFFFFFFFF),
+    );
   }
 
   void _drawDashedRect(

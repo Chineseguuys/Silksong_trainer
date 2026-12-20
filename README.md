@@ -18,8 +18,10 @@ BepInEx 6 进程内插件 + 本地 HTTP API + Flutter 桌面 GUI。
   工具描述取自游戏本地化文本，跟随游戏语言。
 - **收集品**：读取全部收集品的名称、描述、数量与收集状态；跳蚤可按区域解锁官方
   地图标记，在所有已绘制地图的区域显示未收集跳蚤；当前场景的独特收集品显示世界坐标。
-- **全地图**：Flutter 原生互动地图页，内置 760 个收集品点位、25 个分类、地图原画与 202 个图标；
+- **全地图**：Flutter 原生互动地图页，内置 760 个收集品点位、25 个分类、地图原画与 203 个图标；
   支持滚轮缩放、拖拽平移、分类过滤、搜索、详情卡片（获取提示、鱼类概率）和“已收集”标记。
+  游戏运行时每秒读取玩家实时位置（复用游戏 `GameMap.GetMapPosition` 换算地图坐标），在图上显示玩家标记，
+  支持居中到玩家与跟随玩家；DLC 岛屿位置会按分面布局自动平移。
   可读取游戏存档，对全部 197 个核心收集品点位逐点自动标记已收集/未收集；设施/通路类仍使用手动标记，
   详见 [docs/TODO.md](docs/TODO.md)。地图页离线也可用。
 - **作弊**：无敌、防死亡、无限生命、无限丝线、一击必杀、无限空中跳跃、
@@ -59,7 +61,7 @@ flowchart LR
 - 地图页的静态资源从 `silksong_maps` 导入到 `gui/assets/map/`：
   - `items.json`：760 个点位、25 个分类、57 个区域标签、65 个房间
   - `map.webp`：5632×3015 地图原画；右侧把《悲恸之海》DLC 的 10 张岛屿地图拆成独立分面排列
-  - `icons/`：202 个点位图标
+  - `icons/`：203 个图标（含玩家位置标记 `player_hornet.png`）
 - DLC 地图重叠修复：游戏地图场景里 10 个 `GameMapIsolatedSceneGroup`（加莫加、劫掠者堡垒、
   溺亡海渊、无畏号以及地下海的 6 个小岛）共用同一组场景坐标，只在玩家所在岛屿时单独显示；
   上游静态原画把它们按原始坐标叠在了一起。`tools/rebuild_map_from_game.py` 从本机游戏
@@ -444,6 +446,7 @@ GUI 通过 HTTP 连接 `127.0.0.1:8765`，或使用 `SILK_API_PORT` 指定的端
 | `GET /api/persistent?keys=Peak_04c\|Heart Piece,...` | 读取指定场景 `SceneData.PersistentBools` 持久化布尔值 |
 | `GET /api/relics` | 逐个遗物的 `IsCollected / IsDeposited` 状态 |
 | `GET /api/crests` | 纹章名称、显示名与解锁状态 |
+| `GET /api/player` | 玩家实时位置与地图坐标（`scene / room / group / mapX / mapY / available`） |
 
 支持的 `field`：
 `health`、`maxHealth`、`silk`、`silkMax`、`silkSpoolBroken`、`silkRegenMax`、
@@ -475,6 +478,7 @@ backend/SilksongTrainer/   BepInEx 6 插件（C#，netstandard2.1）
   Plugin.cs                入口、主线程队列、快照循环
   Cheats.cs                CheatManager 开关与游戏速度
   Commands.cs              /api/set、/api/cheat、/api/action
+  PlayerPosition.cs        玩家实时位置与游戏内地图坐标换算
   Snapshot.cs              状态 JSON
   HttpApi.cs               TcpListener 上的最小 HTTP 服务
   HudRefresh.cs            面具 / 线轴 HUD 刷新
@@ -487,9 +491,9 @@ gui/                       Flutter Linux 桌面端
   lib/theme.dart           深色主题
   lib/widgets.dart         卡片、滑条、开关等组件
   lib/map/                 原生全地图页
-    map_page.dart          筛选面板、搜索、详情卡、进度
-    map_canvas.dart        缩放拖拽与 CustomPainter 绘制
-    map_data.dart          760 个点位的数据模型
+    map_page.dart          筛选面板、搜索、详情卡、进度、玩家位置轮询
+    map_canvas.dart        缩放拖拽、CustomPainter 绘制与玩家标记
+    map_data.dart          760 个点位的数据模型与 DLC 坐标平移
     map_status.dart        游戏状态与地图点位的精确对应
     map_store.dart         已收集标记本地持久化
   assets/map/              地图资源（items.json / map.webp / icons）
@@ -531,6 +535,7 @@ docs/TODO.md               未实现功能与待验证项
 - 除跳蚤外，游戏没有收集品的全局位置数据库；跨场景地图标记需要预生成场景坐标库，
   当前版本未实现，只提供清单、收集状态和当前场景的世界坐标。
 - 收集品清单可能包含后期内容与名称剧透，可用「未收集 / 已收集」筛选。
+- 全地图玩家位置每秒读取一次；场景切换/加载期间隐藏标记，没有地图精灵的少数估算房间会退回房间中心位置。
 - 全地图页对全部 197 个核心收集品点位自动读取游戏状态；设施/通路类点位仍使用本地手动标记，
   丝之心使用 Boss 击败标记近似，详见 [docs/TODO.md](docs/TODO.md)。地图点位是静态数据快照，游戏更新后需要重新运行
   `tools/import_silksong_maps.py` 导入；要同步新的地图原画，再运行

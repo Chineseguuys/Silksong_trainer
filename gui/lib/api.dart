@@ -85,6 +85,8 @@ class TrainerApi {
 
   Future<Map<String, dynamic>> relics() => _request('/api/relics');
 
+  Future<Map<String, dynamic>> player() => _request('/api/player');
+
   Future<Map<String, dynamic>> crests() => _request('/api/crests');
 
   Future<Map<String, dynamic>> _request(

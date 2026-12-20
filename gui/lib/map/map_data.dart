@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -14,7 +14,10 @@ class MapData {
     required this.rooms,
     required this.categories,
     required this.items,
-  })  : categoryById = {for (final c in categories) c.id: c},
+    Map<String, Offset> groupShifts = const {},
+    this.roomGroups = const {},
+  })  : dlcGroupShifts = groupShifts,
+        categoryById = {for (final c in categories) c.id: c},
         itemById = {for (final i in items) i.id: i},
         coreCategoryIds = [
           for (final c in categories)
@@ -49,6 +52,14 @@ class MapData {
   final List<MapCategory> categories;
   final List<MapItem> items;
 
+  /// Per-isolated-group coordinate shifts for the Sea of Sorrow panels:
+  /// raw Game_Map_Hornet coordinates + shift = project map coordinates.
+  final Map<String, Offset> dlcGroupShifts;
+
+  /// GameMapScene room name -> isolated group id, used as a fallback when
+  /// the backend does not report the group directly.
+  final Map<String, String> roomGroups;
+
   late final Map<String, MapCategory> categoryById;
   late final Map<String, MapItem> itemById;
   late final List<String> coreCategoryIds;
@@ -61,6 +72,23 @@ class MapData {
 
   /// Initial view, slightly padded around the map bounds.
   Rect get baseView => Rect.fromLTWH(bx - 1, -(by + bh) - 1, bw + 2, bh + 2);
+
+  /// Convert raw Game_Map_Hornet coordinates from the game (Y up) into the
+  /// Flutter map canvas space (Y down), applying the DLC panel shift if the
+  /// player is on an isolated Sea of Sorrow island.
+  Offset mapGameToCanvas(
+    double mapX,
+    double mapY, {
+    String group = '',
+    String room = '',
+  }) {
+    final groupId = group.isNotEmpty ? group : (roomGroups[room] ?? '');
+    final shift = dlcGroupShifts[groupId];
+    return Offset(
+      mapX + (shift?.dx ?? 0),
+      -(mapY + (shift?.dy ?? 0)),
+    );
+  }
 
   int _rank(MapItem item) {
     final group = categoryById[item.cat]?.group;
@@ -158,6 +186,29 @@ class MapData {
       ));
     }
 
+    final groupShifts = <String, Offset>{};
+    final rawGroupShifts = json['dlcGroups'];
+    if (rawGroupShifts is Map) {
+      rawGroupShifts.forEach((key, value) {
+        if (value is! Map) return;
+        final shift = value['shift'];
+        if (shift is List && shift.length >= 2) {
+          groupShifts[key.toString()] = Offset(
+            (shift[0] as num).toDouble(),
+            (shift[1] as num).toDouble(),
+          );
+        }
+      });
+    }
+
+    final roomGroups = <String, String>{};
+    final rawRoomGroups = json['roomGroups'];
+    if (rawRoomGroups is Map) {
+      rawRoomGroups.forEach((key, value) {
+        roomGroups[key.toString()] = value.toString();
+      });
+    }
+
     return MapData(
       bx: bounds[0],
       by: bounds[1],
@@ -167,6 +218,8 @@ class MapData {
       rooms: rooms,
       categories: categories,
       items: items,
+      groupShifts: groupShifts,
+      roomGroups: roomGroups,
     );
   }
 }

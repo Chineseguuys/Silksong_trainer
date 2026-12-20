@@ -40,6 +40,8 @@ public static class Commands
                 return GetPersistentBools(query);
             case "/api/relics":
                 return RunMain(GameStatus.BuildRelicsJson);
+            case "/api/player":
+                return RunMain(PlayerPosition.BuildJson);
             case "/api/crests":
                 return RunMain(GameStatus.BuildCrestsJson);
             default:

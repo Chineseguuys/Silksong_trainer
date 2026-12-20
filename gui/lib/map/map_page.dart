@@ -23,9 +23,11 @@ class MapPage extends StatefulWidget {
 
 class _MapPageState extends State<MapPage> {
   static const _panelWidth = 252.0;
+  static const _playerPollInterval = Duration(seconds: 1);
 
   MapData? _data;
   ui.Image? _mapImage;
+  ui.Image? _playerIcon;
   Map<String, ui.Image> _icons = {};
   Set<String> _enabledCats = {};
   Set<String> _done = {};
@@ -36,6 +38,12 @@ class _MapPageState extends State<MapPage> {
   bool _loading = true;
   String? _error;
   bool _mapImageFailed = false;
+
+  // Live player position on the map.
+  Timer? _playerTimer;
+  bool _playerPolling = false;
+  Offset? _playerPosition;
+  bool _followPlayer = false;
 
   // Exact per-location status read from the game (see map_status.dart).
   Map<String, bool> _autoStatus = {};
@@ -56,6 +64,7 @@ class _MapPageState extends State<MapPage> {
 
   @override
   void dispose() {
+    _playerTimer?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -95,6 +104,7 @@ class _MapPageState extends State<MapPage> {
 
       unawaited(_loadImages(data));
       unawaited(_refreshGameStatus(data));
+      _startPlayerPolling();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -121,9 +131,11 @@ class _MapPageState extends State<MapPage> {
 
   Future<void> _loadImages(MapData data) async {
     final mapImage = await _decodeAsset('assets/map/map.webp');
+    final playerIcon = await _decodeAsset('assets/map/icons/player_hornet.png');
     if (!mounted) return;
     setState(() {
       _mapImage = mapImage;
+      _playerIcon = playerIcon;
       _mapImageFailed = mapImage == null;
     });
 
@@ -228,6 +240,71 @@ class _MapPageState extends State<MapPage> {
         _gameStatusError = '未连接游戏，使用手动标记';
       });
     }
+  }
+
+  void _startPlayerPolling() {
+    _playerTimer?.cancel();
+    unawaited(_pollPlayer());
+    _playerTimer = Timer.periodic(
+      _playerPollInterval,
+      (_) => unawaited(_pollPlayer()),
+    );
+  }
+
+  Future<void> _pollPlayer() async {
+    final data = _data;
+    if (!mounted || data == null || _playerPolling) return;
+    _playerPolling = true;
+    try {
+      final res = await widget.api.player();
+      if (!mounted) return;
+      Offset? next;
+      if (res['available'] == true && res['mapValid'] == true) {
+        final rawX = res.doubleOf('mapX');
+        final rawY = res.doubleOf('mapY');
+        final group = res.stringOf('group');
+        final room = res.stringOf('room');
+        final mapped = data.mapGameToCanvas(
+          rawX,
+          rawY,
+          group: group,
+          room: room,
+        );
+        // Hide positions outside the project map instead of drawing off-map.
+        if (data.mapRect.inflate(2.0).contains(mapped)) {
+          next = mapped;
+        }
+      }
+      if (!mounted) return;
+      setState(() => _playerPosition = next);
+      if (_followPlayer && next != null) {
+        _canvasKey.currentState?.panTo(next);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      if (_playerPosition != null) {
+        setState(() => _playerPosition = null);
+      }
+    } finally {
+      _playerPolling = false;
+    }
+  }
+
+  void _centerOnPlayer() {
+    final pos = _playerPosition;
+    if (pos == null) return;
+    _canvasKey.currentState?.centerOn(pos);
+  }
+
+  void _toggleFollowPlayer() {
+    if (_followPlayer) {
+      setState(() => _followPlayer = false);
+      return;
+    }
+    final pos = _playerPosition;
+    if (pos == null) return;
+    setState(() => _followPlayer = true);
+    _canvasKey.currentState?.centerOn(pos);
   }
 
   bool _isCollected(MapItem item) {
@@ -400,6 +477,13 @@ class _MapPageState extends State<MapPage> {
                         onSelect: (id) => setState(() => _selectedId = id),
                         onToggleDone: _toggleDone,
                         onBackgroundTap: () => setState(() => _selectedId = null),
+                        playerPosition: _playerPosition,
+                        playerIcon: _playerIcon,
+                        onUserPan: () {
+                          if (_followPlayer) {
+                            setState(() => _followPlayer = false);
+                          }
+                        },
                       ),
                     ),
                     if (_mapImage == null && !_mapImageFailed)
@@ -434,6 +518,27 @@ class _MapPageState extends State<MapPage> {
                       bottom: 20,
                       child: Column(
                         children: [
+                          _overlayButton(
+                            icon: Icons.my_location_rounded,
+                            tooltip: _playerPosition == null
+                                ? '玩家位置不可用'
+                                : '居中到玩家位置',
+                            onTap: _playerPosition == null
+                                ? null
+                                : _centerOnPlayer,
+                          ),
+                          const SizedBox(height: 6),
+                          _overlayButton(
+                            icon: Icons.gps_fixed_rounded,
+                            tooltip: _followPlayer
+                                ? '跟随玩家（已开启，点击关闭）'
+                                : '跟随玩家',
+                            active: _followPlayer,
+                            onTap: (_followPlayer || _playerPosition != null)
+                                ? _toggleFollowPlayer
+                                : null,
+                          ),
+                          const SizedBox(height: 10),
                           _overlayButton(
                             icon: Icons.add_rounded,
                             tooltip: '放大',
@@ -918,12 +1023,19 @@ class _MapPageState extends State<MapPage> {
   Widget _overlayButton({
     required IconData icon,
     required String tooltip,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
+    bool active = false,
   }) {
+    final enabled = onTap != null;
+    final foreground = active
+        ? const Color(0xFF0B0D12)
+        : enabled
+        ? SilkColors.text
+        : SilkColors.textDim.withValues(alpha: 0.35);
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: const Color(0xE012161F),
+        color: active ? SilkColors.gold : const Color(0xE012161F),
         borderRadius: BorderRadius.circular(9),
         child: InkWell(
           onTap: onTap,
@@ -933,9 +1045,11 @@ class _MapPageState extends State<MapPage> {
             height: 38,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: SilkColors.border),
+              border: Border.all(
+                color: active ? SilkColors.gold : SilkColors.border,
+              ),
             ),
-            child: Icon(icon, size: 20, color: SilkColors.text),
+            child: Icon(icon, size: 20, color: foreground),
           ),
         ),
       ),
@@ -1134,6 +1248,9 @@ class _MapPageState extends State<MapPage> {
                   onTap: () {
                     final data = _data;
                     if (data == null) return;
+                    if (_followPlayer) {
+                      setState(() => _followPlayer = false);
+                    }
                     _canvasKey.currentState?.focusOn(item);
                   },
                 ),

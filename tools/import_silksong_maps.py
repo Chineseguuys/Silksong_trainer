@@ -127,6 +127,13 @@ def apply_dlc_layout(payload: dict, raw_by_id: dict, layout: dict) -> int:
         rooms.append(room)
     payload["rooms"] = rooms
     payload["bounds"] = layout["bounds"]
+    # The game reports positions in raw Game_Map_Hornet coordinates; the map
+    # page needs the same per-panel shifts that moved the DLC island markers.
+    payload["dlcGroups"] = {
+        gid: {"label": g.get("label", gid), "shift": g["shift"]}
+        for gid, g in groups.items()
+    }
+    payload["roomGroups"] = room_groups
     return shifted
 
 
